@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f5f7fb" />
+    <title>Meine Mindmap</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <main class="app">
+      <header class="app-header">
+        <p class="eyebrow" id="app-eyebrow">MEINE IDEEN</p>
+        <h1 id="app-heading">
+          <span id="app-title-text">Mindmap</span>
+          <button class="title-edit-trigger" id="edit-title-trigger" type="button" aria-label="Punkt bearbeiten" hidden></button>
+        </h1>
+      </header>
+
+      <div class="edit-controls">
+        <button class="edit-toggle" id="toggle-edit-mode" type="button" aria-pressed="false">Bearbeiten</button>
+      </div>
+
+      <nav class="map-navigation" id="map-navigation" aria-label="Mindmap-Navigation" hidden>
+        <button class="back-button" id="go-back" type="button">Zurück</button>
+        <p class="breadcrumb" id="breadcrumb" aria-label="Aktueller Pfad"></p>
+      </nav>
+
+      <section class="mindmap" aria-label="Mindmap mit dem Zentrum Start">
+        <svg class="connections" aria-hidden="true"></svg>
+        <div class="mindmap-nodes" id="mindmap-nodes"></div>
+      </section>
+
+      <div class="mindmap-actions">
+        <button class="add-button" id="open-add-form" type="button" aria-label="Stichwort hinzufügen">
+          <span aria-hidden="true">+</span>
+        </button>
+        <form class="add-form" id="add-form" hidden>
+          <label for="keyword-input">Neues Stichwort</label>
+          <input id="keyword-input" name="keyword" type="text" autocomplete="off" />
+          <div class="form-actions">
+            <button class="form-button form-button--primary" type="submit">Hinzufügen</button>
+            <button class="form-button" id="cancel-add" type="button">Abbrechen</button>
+          </div>
+        </form>
+        <p class="notice" id="notice" role="status" aria-live="polite"></p>
+      </div>
+
+      <dialog class="node-editor" id="node-editor" aria-labelledby="editor-heading">
+        <form id="node-editor-form">
+          <h2 id="editor-heading">Punkt bearbeiten</h2>
+          <label for="node-text-input">Text</label>
+          <input id="node-text-input" name="text" type="text" autocomplete="off" required />
+          <fieldset class="color-picker">
+            <legend>Farbe</legend>
+            <div class="color-options" id="color-options"></div>
+          </fieldset>
+          <button class="form-button form-button--delete" id="delete-current-point" type="button">Löschen</button>
+          <div class="form-actions">
+            <button class="form-button form-button--primary" type="submit">Speichern</button>
+            <button class="form-button" id="cancel-node-edit" type="button">Abbrechen</button>
+          </div>
+        </form>
+      </dialog>
+    </main>
+  </body>
+</html>
