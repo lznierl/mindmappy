@@ -27,16 +27,12 @@ body {
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  visibility: hidden;
-}
-
-body.is-home .home-background {
-  visibility: visible;
 }
 
 .home-color-field {
   position: absolute;
   inset: 0;
+  display: none;
   background: linear-gradient(
     135deg,
     #ffd6d6 0%,
@@ -45,6 +41,14 @@ body.is-home .home-background {
     #ccfbff 75%,
     #ded0ff 100%
   );
+}
+
+body.is-home .home-color-field {
+  display: block;
+}
+
+body:not(.is-home) {
+  background: #fff;
 }
 
 .home-grain-canvas {

@@ -62,6 +62,13 @@ const nodeColors = [
   { value: "#DDDDDD", name: "Grau", textColor: "#222222" },
   { value: "#67727E", name: "Dunkelgrau", textColor: "#FFFFFF" },
 ];
+const mindMapGrainColors = [
+  { red: 255, green: 214, blue: 214 },
+  { red: 249, green: 253, blue: 220 },
+  { red: 211, green: 255, blue: 209 },
+  { red: 204, green: 251, blue: 255 },
+  { red: 222, green: 208, blue: 255 },
+];
 const textMeasureCanvas = document.createElement("canvas");
 const textMeasureContext = textMeasureCanvas.getContext("2d");
 let editingNode = null;
@@ -123,11 +130,12 @@ function resizeHomeGrainCanvas() {
         const x = (column + Math.random()) * cellWidth;
         const y = (row + Math.random()) * cellHeight;
         const isLight = Math.random() < 0.65;
+        const size = 1 + Math.random();
         return {
           x,
           y,
           diagonal: (x / width + y / height) / 2,
-          size: 1 + Math.random(),
+          size,
           red: isLight ? 255 : 164 + Math.round(Math.random() * 30),
           green: isLight
             ? 249 + Math.round(Math.random() * 6)
@@ -136,6 +144,10 @@ function resizeHomeGrainCanvas() {
             ? 237 + Math.round(Math.random() * 18)
             : 123 + Math.round(Math.random() * 30),
           alpha: isLight ? 0.3 : 0.18,
+          mindMapColor:
+            mindMapGrainColors[
+              Math.floor((size - 1) * mindMapGrainColors.length)
+            ],
         };
       },
     );
@@ -160,6 +172,7 @@ function drawHomeGrains(progress, moveWave) {
   homeGrainContext.clearRect(0, 0, homeGrainWidth, homeGrainHeight);
   const waveCenter = -0.4 + progress * 1.8;
   const waveSigma = 0.25 / 2.355;
+  const isMindMapView = !document.body.classList.contains("is-home");
 
   homeGrains.forEach((grain) => {
     const distance = grain.diagonal - waveCenter;
@@ -169,10 +182,19 @@ function drawHomeGrains(progress, moveWave) {
         : 0;
     const size = grain.size * (1 + influence * 0.55);
     const lift = influence * 10;
-    const red = Math.round(grain.red + (255 - grain.red) * influence);
-    const green = Math.round(grain.green + (255 - grain.green) * influence);
-    const blue = Math.round(grain.blue + (255 - grain.blue) * influence);
-    const alpha = grain.alpha + (0.88 - grain.alpha) * influence;
+    const baseColor = isMindMapView ? grain.mindMapColor : grain;
+    const red = isMindMapView
+      ? baseColor.red
+      : Math.round(baseColor.red + (255 - baseColor.red) * influence);
+    const green = isMindMapView
+      ? baseColor.green
+      : Math.round(baseColor.green + (255 - baseColor.green) * influence);
+    const blue = isMindMapView
+      ? baseColor.blue
+      : Math.round(baseColor.blue + (255 - baseColor.blue) * influence);
+    const alpha = isMindMapView
+      ? 1
+      : grain.alpha + (0.88 - grain.alpha) * influence;
 
     homeGrainContext.fillStyle = `rgba(${red}, ${green}, ${blue}, ${alpha})`;
     homeGrainContext.shadowColor =
@@ -691,9 +713,20 @@ function showPointRemovalConfirmation(gesture) {
 
 function updateNavigation() {
   const isMapView = getCurrentMindMapRecord() !== null;
+  const wasHome = document.body.classList.contains("is-home");
+  const isHome = !isMapView;
   const isNested = activePath.length > 0;
-  document.body.classList.toggle("is-home", !isMapView);
-  setHomeBackgroundActive(!isMapView);
+  document.body.classList.toggle("is-home", isHome);
+  setHomeBackgroundActive(true);
+  if (wasHome !== isHome) {
+    const animateWave = !prefersReducedMotion && homeGrainPauseTimer === null;
+    const progress = prefersReducedMotion
+      ? 0
+      : animateWave
+        ? Math.min((performance.now() - homeGrainCycleStartedAt) / 5000, 1)
+        : 1;
+    drawHomeGrains(progress, animateWave);
+  }
   mapHome.hidden = isMapView;
   mindmapStage.hidden = !isMapView;
   backupMenu.hidden = isMapView;
