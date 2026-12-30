@@ -143,11 +143,22 @@ h1 {
 
 .app-logo {
   display: none;
-  width: 20px;
-  height: 20px;
+  width: 0.8em;
+  height: 0.8em;
   flex: none;
   border-radius: 22%;
   object-fit: cover;
+}
+
+body.is-home #app-heading {
+  gap: 0.25em;
+}
+
+body.is-home .app-header {
+  position: fixed;
+  top: calc(16px + env(safe-area-inset-top));
+  left: calc(16px + env(safe-area-inset-left));
+  width: auto;
 }
 
 body.is-home .app-logo {
@@ -807,3 +818,10 @@ body.is-home .backup-menu-trigger[aria-expanded="true"] {
   grid-template-rows: minmax(0, 1fr);
 }
 .mindmap-actions { grid-row: 4; }
+
+.app-logo {
+  width: 35px;
+  height: 35px;
+  flex: 0 0 35px;
+  border-radius: 22%;
+}
