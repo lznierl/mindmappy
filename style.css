@@ -329,6 +329,7 @@ h1 {
   content: "+";
   font-size: 1.15rem;
   line-height: 1;
+  transform: scale(0.7);
 }
 
 .mindmap-add-point:focus-visible {

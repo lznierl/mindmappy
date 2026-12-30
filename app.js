@@ -473,12 +473,43 @@ function updateOrbitLayout(rotation, draggedPoint = null) {
 function renderMindMap() {
   const { width, height } = mindmapElement.getBoundingClientRect();
   const mapSize = Math.min(width, height);
-  const nodeSize = Math.min(84, mapSize * 0.26);
+  const baseNodeSize = Math.min(84, mapSize * 0.26);
   const centerSize = Math.min(104, mapSize * 0.33);
-  const radius = mapSize / 2 - nodeSize / 2 - 8;
+  const radius = mapSize / 2 - baseNodeSize / 2 - 8;
   const center = { x: width / 2, y: height / 2 };
   const activeCenter = getActiveCenter();
   const childCount = activeCenter.children.length;
+  const previousNodeSizes = new Map(
+    (orbitLayout?.points ?? []).map(({ node, point }) => {
+      const bounds = node.getBoundingClientRect();
+      return [
+        point,
+        {
+          width: bounds.width,
+          height: bounds.height,
+          fontSize: window.getComputedStyle(node).fontSize,
+        },
+      ];
+    }),
+  );
+  const scale =
+    childCount <= 3 ? 1 : 1 - ((childCount - 3) * 0.3) / 5;
+  const neighborLimit =
+    childCount > 1
+      ? 2 * radius * Math.sin(Math.PI / childCount) - 8
+      : Infinity;
+  const edgeDistance = Math.min(
+    center.x,
+    width - center.x,
+    center.y,
+    height - center.y,
+  );
+  const screenLimit = 2 * (edgeDistance - radius);
+  const sizeLimit = Math.min(neighborLimit, screenLimit);
+  const nodeSize = Math.max(
+    0,
+    Math.min(baseNodeSize * scale, sizeLimit),
+  );
   const rotation = activeCenter.rotation ?? 0;
   mindmapElement.setAttribute("aria-label", `Mindmap mit dem Zentrum ${activeCenter.text}`);
 
@@ -520,6 +551,30 @@ function renderMindMap() {
     node.style.height = `${nodeSize}px`;
     nodeContainer.append(node);
     fitNodeText(node, child.text, 14.4);
+    const previousSize = previousNodeSizes.get(child);
+    if (
+      previousSize &&
+      Math.max(previousSize.width, previousSize.height) <= sizeLimit &&
+      (previousSize.width !== nodeSize ||
+        previousSize.height !== nodeSize ||
+        previousSize.fontSize !== node.style.fontSize)
+    ) {
+      node.animate(
+        [
+          {
+            width: `${previousSize.width}px`,
+            height: `${previousSize.height}px`,
+            fontSize: previousSize.fontSize,
+          },
+          {
+            width: `${nodeSize}px`,
+            height: `${nodeSize}px`,
+            fontSize: node.style.fontSize,
+          },
+        ],
+        { duration: 180, easing: "ease-out" },
+      );
+    }
     if (child.color) {
       node.style.backgroundColor = child.color;
       node.style.borderColor = child.color;
