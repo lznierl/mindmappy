@@ -214,7 +214,7 @@ h1 {
   user-select: none;
 }
 
-.connections,
+.orbit,
 .mindmap-nodes {
   position: absolute;
   inset: 0;
@@ -222,14 +222,14 @@ h1 {
   height: 100%;
 }
 
-.connections {
-  overflow: visible;
+.orbit {
+  pointer-events: none;
 }
 
-.connections line {
-  stroke: #c8d2e4;
-  stroke-linecap: round;
-  stroke-width: 2.5;
+.orbit-track {
+  fill: none;
+  stroke: #d7dce6;
+  stroke-width: 1;
 }
 
 .mindmap-node {
@@ -272,6 +272,40 @@ h1 {
   cursor: pointer;
 }
 
+.mindmap-add-point {
+  appearance: none;
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+
+.mindmap-add-point::before {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 50%;
+  background: #e0e6f0;
+  color: #75819b;
+  content: "+";
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.mindmap-add-point:focus-visible {
+  outline: 2px solid #5574df;
+  outline-offset: 1px;
+}
+
 .mindmap-actions {
   position: relative;
   display: grid;
@@ -280,26 +314,6 @@ h1 {
   justify-items: center;
   gap: 8px;
   padding-bottom: 8px;
-}
-
-.add-button {
-  display: grid;
-  width: 56px;
-  height: 56px;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  background: #5574df;
-  box-shadow: 0 8px 20px rgb(65 93 190 / 22%);
-  color: #fff;
-  cursor: pointer;
-  font: inherit;
-}
-
-.add-button span {
-  font-size: 2rem;
-  font-weight: 400;
-  line-height: 1;
 }
 
 .add-form {
@@ -375,11 +389,6 @@ h1 {
 @media (max-height: 620px) {
   .app {
     padding: 12px 0 8px;
-  }
-
-  .add-button {
-    width: 52px;
-    height: 52px;
   }
 }
 /* Jeder Bereich bekommt seine feste Zeile */

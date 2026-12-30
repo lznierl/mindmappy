@@ -1,6 +1,6 @@
 const nodeContainer = document.querySelector("#mindmap-nodes");
 const mindmapElement = document.querySelector(".mindmap");
-const connections = document.querySelector(".connections");
+const orbitElement = document.querySelector(".orbit");
 const addForm = document.querySelector("#add-form");
 const keywordInput = document.querySelector("#keyword-input");
 const notice = document.querySelector("#notice");
@@ -29,6 +29,7 @@ let selectedNodeColor = null;
 let orbitLayout = null;
 let orbitGesture = null;
 let pointReturnAnimation = 0;
+let pendingInsertionIndex = null;
 const suppressedPointClicks = new WeakSet();
 
 function createExampleMindMap() {
@@ -120,6 +121,18 @@ function updateNavigation() {
 function closeAddForm() {
   addForm.reset();
   addForm.hidden = true;
+  pendingInsertionIndex = null;
+}
+
+function openAddFormAt(insertionIndex) {
+  notice.textContent = "";
+  if (getActiveCenter().children.length >= 8) {
+    notice.textContent = "Maximal 8 Stichwörter pro Zentrum.";
+    return;
+  }
+  pendingInsertionIndex = insertionIndex;
+  addForm.hidden = false;
+  keywordInput.focus();
 }
 
 function updateColorSelection() {
@@ -243,9 +256,9 @@ function updateOrbitLayout(rotation, draggedPoint = null) {
     return;
   }
 
-  const { center, centerSize, radius, nodeSize, points } = orbitLayout;
+  const { center, radius, points, addButtons } = orbitLayout;
   const rotationRadians = (rotation * Math.PI) / 180;
-  points.forEach(({ node, line }, index) => {
+  points.forEach(({ node }, index) => {
     const angle =
       -Math.PI / 2 +
       (2 * Math.PI * index) / points.length +
@@ -258,21 +271,16 @@ function updateOrbitLayout(rotation, draggedPoint = null) {
             x: center.x + radius * defaultDirection.x,
             y: center.y + radius * defaultDirection.y,
           };
-    const pointDirection = {
-      x: point.x - center.x,
-      y: point.y - center.y,
-    };
-    const pointDistance = Math.hypot(pointDirection.x, pointDirection.y);
-    const direction =
-      pointDistance > 0
-        ? { x: pointDirection.x / pointDistance, y: pointDirection.y / pointDistance }
-        : defaultDirection;
     node.style.left = `${(point.x / orbitLayout.width) * 100}%`;
     node.style.top = `${(point.y / orbitLayout.height) * 100}%`;
-    line.setAttribute("x1", `${center.x + (centerSize / 2) * direction.x}`);
-    line.setAttribute("y1", `${center.y + (centerSize / 2) * direction.y}`);
-    line.setAttribute("x2", `${point.x - (nodeSize / 2) * direction.x}`);
-    line.setAttribute("y2", `${point.y - (nodeSize / 2) * direction.y}`);
+  });
+  addButtons.forEach(({ button, angle }) => {
+    const position = {
+      x: center.x + radius * Math.cos(angle + rotationRadians),
+      y: center.y + radius * Math.sin(angle + rotationRadians),
+    };
+    button.style.left = `${(position.x / orbitLayout.width) * 100}%`;
+    button.style.top = `${(position.y / orbitLayout.height) * 100}%`;
   });
 }
 
@@ -284,13 +292,17 @@ function renderMindMap() {
   const radius = mapSize / 2 - nodeSize / 2 - 8;
   const center = { x: width / 2, y: height / 2 };
   const activeCenter = getActiveCenter();
+  const childCount = activeCenter.children.length;
   const rotation = activeCenter.rotation ?? 0;
   mindmapElement.setAttribute("aria-label", `Mindmap mit dem Zentrum ${activeCenter.text}`);
 
   nodeContainer.replaceChildren();
-  connections.replaceChildren();
-  connections.setAttribute("viewBox", `0 0 ${width} ${height}`);
-  orbitLayout = { width, height, center, centerSize, radius, nodeSize, points: [] };
+  orbitElement.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  const orbitTrack = orbitElement.querySelector(".orbit-track");
+  orbitTrack.setAttribute("cx", `${center.x}`);
+  orbitTrack.setAttribute("cy", `${center.y}`);
+  orbitTrack.setAttribute("r", `${radius}`);
+  orbitLayout = { width, height, center, radius, points: [], addButtons: [] };
 
   const centerNode = document.createElement("button");
   centerNode.type = "button";
@@ -314,9 +326,6 @@ function renderMindMap() {
   nodeContainer.append(centerNode);
 
   activeCenter.children.forEach((child) => {
-    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-    connections.append(line);
-
     const node = document.createElement("button");
     node.type = "button";
     node.className = "mindmap-node mindmap-node--child";
@@ -337,7 +346,42 @@ function renderMindMap() {
       renderMindMap();
     });
     nodeContainer.append(node);
-    orbitLayout.points.push({ node, line, point: child });
+    orbitLayout.points.push({ node, point: child });
+  });
+
+  const baseAngle = -Math.PI / 2;
+  const addPointSlots = [];
+  if (childCount === 0) {
+    addPointSlots.push({
+      angle: baseAngle,
+      insertionIndex: 0,
+      label: "Stichwort oben auf der Umlaufbahn hinzufügen",
+    });
+  } else if (childCount === 1) {
+    addPointSlots.push({
+      angle: baseAngle + Math.PI,
+      insertionIndex: 1,
+      label: `Stichwort gegenüber ${activeCenter.children[0].text} hinzufügen`,
+    });
+  } else if (childCount < 8) {
+    activeCenter.children.forEach((child, index) => {
+      const nextChild = activeCenter.children[(index + 1) % childCount];
+      addPointSlots.push({
+        angle: baseAngle + (2 * Math.PI * (index + 0.5)) / childCount,
+        insertionIndex: index + 1,
+        label: `Stichwort zwischen ${child.text} und ${nextChild.text} hinzufügen`,
+      });
+    });
+  }
+
+  addPointSlots.forEach(({ angle, insertionIndex, label }) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "mindmap-add-point";
+    button.setAttribute("aria-label", label);
+    button.addEventListener("click", () => openAddFormAt(insertionIndex));
+    nodeContainer.append(button);
+    orbitLayout.addButtons.push({ button, angle });
   });
   updateOrbitLayout(rotation);
 }
@@ -379,9 +423,13 @@ mindmapElement.addEventListener("pointerdown", (event) => {
     event.target instanceof Element
       ? event.target.closest(".mindmap-node")
       : null;
+  const addPointTarget =
+    event.target instanceof Element
+      ? event.target.closest(".mindmap-add-point")
+      : null;
   if (pointNode) {
     pointNode.setPointerCapture(event.pointerId);
-  } else if (!nodeTarget && event.target !== mindmapElement) {
+  } else if (!nodeTarget && !addPointTarget && event.target !== mindmapElement) {
     mindmapElement.setPointerCapture(event.pointerId);
   }
 
@@ -535,19 +583,8 @@ mindmapElement.addEventListener("contextmenu", (event) => {
   }
 });
 
-document.querySelector("#open-add-form").addEventListener("click", () => {
-  notice.textContent = "";
-  if (getActiveCenter().children.length >= 8) {
-    notice.textContent = "Maximal 8 Stichwörter pro Zentrum.";
-    return;
-  }
-  addForm.hidden = false;
-  keywordInput.focus();
-});
-
 document.querySelector("#cancel-add").addEventListener("click", () => {
-  addForm.reset();
-  addForm.hidden = true;
+  closeAddForm();
   notice.textContent = "";
 });
 
@@ -561,11 +598,16 @@ addForm.addEventListener("submit", (event) => {
   const activeCenter = getActiveCenter();
   if (activeCenter.children.length >= 8) {
     notice.textContent = "Maximal 8 Stichwörter pro Zentrum.";
-    addForm.hidden = true;
+    closeAddForm();
     return;
   }
 
-  activeCenter.children.push({ text, children: [] });
+  const insertionIndex = Math.min(
+    pendingInsertionIndex ?? activeCenter.children.length,
+    activeCenter.children.length,
+  );
+  activeCenter.children.splice(insertionIndex, 0, { text, children: [] });
+  pendingInsertionIndex = null;
   addForm.reset();
   addForm.hidden = true;
   saveMindMap();

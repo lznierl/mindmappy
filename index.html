@@ -25,7 +25,9 @@
 
       <div class="mindmap-stage">
         <section class="mindmap" aria-label="Mindmap mit dem Zentrum Start">
-          <svg class="connections" aria-hidden="true"></svg>
+          <svg class="orbit" aria-hidden="true">
+            <circle class="orbit-track"></circle>
+          </svg>
           <div class="mindmap-nodes" id="mindmap-nodes"></div>
         </section>
       </div>
@@ -40,9 +42,6 @@
             <button class="form-button" id="cancel-add" type="button">Abbrechen</button>
           </div>
         </form>
-        <button class="add-button" id="open-add-form" type="button" aria-label="Stichwort hinzufügen">
-          <span aria-hidden="true">+</span>
-        </button>
       </div>
 
       <dialog class="node-editor" id="node-editor" aria-labelledby="editor-heading">
