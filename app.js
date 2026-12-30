@@ -9,7 +9,6 @@ const confirmPointRemoval = document.querySelector("#confirm-point-removal");
 const cancelPointRemoval = document.querySelector("#cancel-point-removal");
 const notice = document.querySelector("#notice");
 const navigation = document.querySelector("#map-navigation");
-const breadcrumb = document.querySelector("#breadcrumb");
 const appTitleText = document.querySelector("#app-title-text");
 const homeGrainCanvas = document.querySelector("#home-grain-canvas");
 const homeGrainContext = homeGrainCanvas.getContext("2d");
@@ -787,12 +786,6 @@ function updateNavigation() {
   navigation.hidden = !isMapView || !isNested;
   appTitleText.hidden = false;
   editTitleTrigger.hidden = !isMapView || !isNested;
-  const currentRecord = getCurrentMindMapRecord();
-  breadcrumb.textContent = currentRecord
-    ? [currentRecord.inhalt, ...activePath]
-        .map((node) => node.text)
-        .join(" \u203a ")
-    : "";
 }
 
 function openNewNodeEditorAt(insertionIndex) {

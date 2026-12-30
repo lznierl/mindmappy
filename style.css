@@ -105,14 +105,6 @@ body:not(.is-home) .app {
   width: auto;
 }
 
-.map-navigation {
-  display: grid;
-  width: min(100%, 360px);
-  justify-items: start;
-  justify-self: center;
-  gap: 6px;
-}
-
 .map-navigation[hidden] {
   display: none;
 }
@@ -149,15 +141,6 @@ body:not(.is-home) .app {
 .back-button:focus-visible {
   outline: 2px solid #5574df;
   outline-offset: 2px;
-}
-
-.breadcrumb {
-  max-width: 100%;
-  margin: 0;
-  color: #75819b;
-  font-size: 0.9rem;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
 }
 
 h1 {
