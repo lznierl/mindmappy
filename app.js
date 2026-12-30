@@ -493,6 +493,7 @@ function showPointRemovalConfirmation(gesture) {
 function updateNavigation() {
   const isMapView = getCurrentMindMapRecord() !== null;
   const isNested = activePath.length > 0;
+  document.body.classList.toggle("is-home", !isMapView);
   mapHome.hidden = isMapView;
   mindmapStage.hidden = !isMapView;
   backupMenu.hidden = isMapView;
