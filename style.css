@@ -133,6 +133,75 @@ h1 {
   display: none;
 }
 
+.backup-menu {
+  position: fixed;
+  z-index: 12;
+  top: calc(10px + env(safe-area-inset-top));
+  right: calc(16px + env(safe-area-inset-right));
+}
+
+.backup-menu-trigger {
+  appearance: none;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #75819b;
+  cursor: pointer;
+  font: inherit;
+  font-size: 1.55rem;
+  line-height: 1;
+}
+
+.backup-menu-trigger:hover,
+.backup-menu-trigger[aria-expanded="true"] {
+  background: #e9edf5;
+}
+
+.backup-menu-trigger:focus-visible,
+.backup-menu-items button:focus-visible {
+  outline: 2px solid #5574df;
+  outline-offset: 2px;
+}
+
+.backup-menu-items {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  min-width: 180px;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid #e0e6f0;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(32 43 69 / 14%);
+}
+
+.backup-menu-items[hidden] {
+  display: none;
+}
+
+.backup-menu-items button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #394762;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.backup-menu-items button:hover {
+  background: #f5f7fb;
+}
+
 .node-editor {
   width: min(380px, calc(100vw - 32px));
   max-height: calc(100svh - 32px);

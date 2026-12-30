@@ -18,6 +18,23 @@
         </h1>
       </header>
 
+      <div class="backup-menu" id="backup-menu">
+        <button
+          class="backup-menu-trigger"
+          id="backup-menu-trigger"
+          type="button"
+          aria-label="Sicherungsmenü"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          aria-controls="backup-menu-items"
+        >⋮</button>
+        <div class="backup-menu-items" id="backup-menu-items" role="menu" hidden>
+          <button id="backup-save" type="button" role="menuitem">Sichern</button>
+          <button id="backup-restore" type="button" role="menuitem">Wiederherstellen</button>
+        </div>
+      </div>
+      <input id="backup-file-input" type="file" accept=".json,application/json" hidden />
+
       <nav class="map-navigation" id="map-navigation" aria-label="Mindmap-Navigation" hidden>
         <button class="back-button" id="go-back" type="button" aria-label="Zurück">
           <svg aria-hidden="true" viewBox="0 0 24 24">

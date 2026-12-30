@@ -13,6 +13,12 @@ const breadcrumb = document.querySelector("#breadcrumb");
 const appEyebrow = document.querySelector("#app-eyebrow");
 const appTitleText = document.querySelector("#app-title-text");
 const editTitleTrigger = document.querySelector("#edit-title-trigger");
+const backupMenu = document.querySelector("#backup-menu");
+const backupMenuTrigger = document.querySelector("#backup-menu-trigger");
+const backupMenuItems = document.querySelector("#backup-menu-items");
+const backupSaveButton = document.querySelector("#backup-save");
+const backupRestoreButton = document.querySelector("#backup-restore");
+const backupFileInput = document.querySelector("#backup-file-input");
 const nodeEditor = document.querySelector("#node-editor");
 const nodeEditorForm = document.querySelector("#node-editor-form");
 const nodeTextInput = document.querySelector("#node-text-input");
@@ -121,6 +127,111 @@ function saveMindMap() {
     notice.textContent =
       "Die Änderung ist vorhanden, konnte aber nicht im Browser gespeichert werden.";
   }
+}
+
+function getBackupFilename() {
+  const date = new Date();
+  const dateParts = [
+    `${date.getFullYear()}`.padStart(4, "0"),
+    `${date.getMonth() + 1}`.padStart(2, "0"),
+    `${date.getDate()}`.padStart(2, "0"),
+  ];
+  return `mindmappy-sicherung-${dateParts.join("-")}.json`;
+}
+
+function downloadBackupFile(file) {
+  try {
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = file.name;
+    link.hidden = true;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    notice.textContent = "";
+  } catch {
+    notice.textContent = "Die Sicherung konnte nicht heruntergeladen werden.";
+  }
+}
+
+async function exportMindMapBackup() {
+  const filename = getBackupFilename();
+  let file;
+  try {
+    file = new File([JSON.stringify(mindMap, null, 2)], filename, {
+      type: "application/json",
+    });
+  } catch {
+    notice.textContent = "Die Sicherungsdatei konnte nicht erstellt werden.";
+    return;
+  }
+
+  const isAppleMobile =
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let canShareFile = false;
+  if (isAppleMobile && typeof navigator.share === "function") {
+    try {
+      canShareFile =
+        typeof navigator.canShare !== "function" ||
+        navigator.canShare({ files: [file] });
+    } catch {
+      canShareFile = false;
+    }
+  }
+  if (isAppleMobile && canShareFile) {
+    try {
+      await navigator.share({ files: [file], title: "Mindmap-Sicherung" });
+      notice.textContent = "";
+    } catch (error) {
+      if (error?.name !== "AbortError") {
+        notice.textContent = "Die Sicherung konnte nicht geteilt werden.";
+      }
+    }
+    return;
+  }
+
+  downloadBackupFile(file);
+}
+
+async function restoreMindMapFromFile(file) {
+  notice.textContent = "";
+  let fileContents;
+  try {
+    fileContents = await file.text();
+  } catch {
+    notice.textContent = "Die ausgewählte Datei konnte nicht gelesen werden.";
+    return;
+  }
+
+  let restoredMindMap;
+  try {
+    restoredMindMap = JSON.parse(fileContents);
+  } catch {
+    notice.textContent = "Die ausgewählte Datei ist keine gültige Mindmap-Sicherung.";
+    return;
+  }
+
+  if (!isValidNode(restoredMindMap)) {
+    notice.textContent = "Die ausgewählte Datei ist keine gültige Mindmap-Sicherung.";
+    return;
+  }
+  if (!window.confirm("Aktuelle Mindmap ersetzen?")) {
+    return;
+  }
+
+  mindMap = restoredMindMap;
+  activePath.length = 0;
+  updateNavigation();
+  saveMindMap();
+  renderMindMap();
+}
+
+function setBackupMenuOpen(isOpen) {
+  backupMenuItems.hidden = !isOpen;
+  backupMenuTrigger.setAttribute("aria-expanded", `${isOpen}`);
 }
 
 function getActiveCenter() {
@@ -910,6 +1021,50 @@ mindmapElement.addEventListener("contextmenu", (event) => {
 
 editTitleTrigger.addEventListener("click", () => {
   openNodeEditor(getActiveCenter());
+});
+
+backupMenuTrigger.addEventListener("click", () => {
+  const isOpen = backupMenuItems.hidden;
+  setBackupMenuOpen(isOpen);
+  if (isOpen) {
+    backupSaveButton.focus();
+  }
+});
+
+document.addEventListener("click", (event) => {
+  if (!backupMenu.contains(event.target)) {
+    setBackupMenuOpen(false);
+  }
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !backupMenuItems.hidden) {
+    setBackupMenuOpen(false);
+    backupMenuTrigger.focus();
+  }
+});
+
+backupSaveButton.addEventListener("click", async () => {
+  setBackupMenuOpen(false);
+  await exportMindMapBackup();
+});
+
+backupRestoreButton.addEventListener("click", () => {
+  setBackupMenuOpen(false);
+  backupFileInput.click();
+});
+
+backupFileInput.addEventListener("change", async () => {
+  const file = backupFileInput.files?.[0];
+  if (!file) {
+    return;
+  }
+
+  try {
+    await restoreMindMapFromFile(file);
+  } finally {
+    backupFileInput.value = "";
+  }
 });
 
 nodeColors.forEach(({ value, name }) => {
