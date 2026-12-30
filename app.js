@@ -28,6 +28,8 @@ let editingParent = null;
 let selectedNodeColor = null;
 let orbitLayout = null;
 let orbitGesture = null;
+let pointReturnAnimation = 0;
+const suppressedPointClicks = new WeakSet();
 
 function createExampleMindMap() {
   return {
@@ -221,7 +223,22 @@ function addLongPressEditor(element, point, parent, onTap) {
   element.addEventListener("contextmenu", (event) => event.preventDefault());
 }
 
-function updateOrbitLayout(rotation) {
+function addOrbitPointInteraction(element, onTap) {
+  element.addEventListener("click", (event) => {
+    if (suppressedPointClicks.has(element)) {
+      suppressedPointClicks.delete(element);
+      if (event.detail !== 0) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+    }
+    onTap(event);
+  });
+  element.addEventListener("contextmenu", (event) => event.preventDefault());
+}
+
+function updateOrbitLayout(rotation, draggedPoint = null) {
   if (!orbitLayout) {
     return;
   }
@@ -233,11 +250,23 @@ function updateOrbitLayout(rotation) {
       -Math.PI / 2 +
       (2 * Math.PI * index) / points.length +
       rotationRadians;
-    const direction = { x: Math.cos(angle), y: Math.sin(angle) };
-    const point = {
-      x: center.x + radius * direction.x,
-      y: center.y + radius * direction.y,
+    const defaultDirection = { x: Math.cos(angle), y: Math.sin(angle) };
+    const point =
+      draggedPoint?.node === node
+        ? draggedPoint.position
+        : {
+            x: center.x + radius * defaultDirection.x,
+            y: center.y + radius * defaultDirection.y,
+          };
+    const pointDirection = {
+      x: point.x - center.x,
+      y: point.y - center.y,
     };
+    const pointDistance = Math.hypot(pointDirection.x, pointDirection.y);
+    const direction =
+      pointDistance > 0
+        ? { x: pointDirection.x / pointDistance, y: pointDirection.y / pointDistance }
+        : defaultDirection;
     node.style.left = `${(point.x / orbitLayout.width) * 100}%`;
     node.style.top = `${(point.y / orbitLayout.height) * 100}%`;
     line.setAttribute("x1", `${center.x + (centerSize / 2) * direction.x}`);
@@ -300,7 +329,7 @@ function renderMindMap() {
       node.style.color = "#fff";
     }
     node.setAttribute("aria-label", `${child.text} öffnen; lange drücken zum Bearbeiten`);
-    addLongPressEditor(node, child, activeCenter, () => {
+    addOrbitPointInteraction(node, () => {
       activePath.push(child);
       closeAddForm();
       notice.textContent = "";
@@ -308,7 +337,7 @@ function renderMindMap() {
       renderMindMap();
     });
     nodeContainer.append(node);
-    orbitLayout.points.push({ node, line });
+    orbitLayout.points.push({ node, line, point: child });
   });
   updateOrbitLayout(rotation);
 }
@@ -322,17 +351,55 @@ mindmapElement.addEventListener("pointerdown", (event) => {
     return;
   }
 
+  if (pointReturnAnimation) {
+    window.cancelAnimationFrame(pointReturnAnimation);
+    pointReturnAnimation = 0;
+    updateOrbitLayout(getActiveCenter().rotation ?? 0);
+  }
+
+  const pointNode =
+    event.target instanceof Element
+      ? event.target.closest(".mindmap-node--child")
+      : null;
+  const pointReference = pointNode
+    ? orbitLayout?.points.find(({ node }) => node === pointNode)
+    : null;
+  if (pointNode) {
+    suppressedPointClicks.delete(pointNode);
+  }
+
   const bounds = mindmapElement.getBoundingClientRect();
+  const centerX = bounds.left + bounds.width / 2;
+  const centerY = bounds.top + bounds.height / 2;
+  const startRadius = Math.hypot(event.clientX - centerX, event.clientY - centerY);
+  const pointBounds = pointNode?.getBoundingClientRect();
+  const pointCenterX = pointBounds ? pointBounds.left + pointBounds.width / 2 : 0;
+  const pointCenterY = pointBounds ? pointBounds.top + pointBounds.height / 2 : 0;
+  const nodeTarget =
+    event.target instanceof Element
+      ? event.target.closest(".mindmap-node")
+      : null;
+  if (pointNode) {
+    pointNode.setPointerCapture(event.pointerId);
+  } else if (!nodeTarget && event.target !== mindmapElement) {
+    mindmapElement.setPointerCapture(event.pointerId);
+  }
+
   orbitGesture = {
     pointerId: event.pointerId,
     startX: event.clientX,
     startY: event.clientY,
-    startAngle: Math.atan2(
-      event.clientY - bounds.top - bounds.height / 2,
-      event.clientX - bounds.left - bounds.width / 2,
-    ),
+    startAngle: Math.atan2(event.clientY - centerY, event.clientX - centerX),
     startRotation: getActiveCenter().rotation ?? 0,
-    rotating: false,
+    startedAt: performance.now(),
+    point: pointReference?.point ?? null,
+    pointNode,
+    pointOffsetX: event.clientX - pointCenterX,
+    pointOffsetY: event.clientY - pointCenterY,
+    startRadius,
+    moved: false,
+    mode: null,
+    rotated: false,
   };
 });
 
@@ -345,27 +412,51 @@ window.addEventListener("pointermove", (event) => {
     event.clientX - orbitGesture.startX,
     event.clientY - orbitGesture.startY,
   );
-  if (distance <= 10) {
+  if (distance < 10) {
     return;
   }
 
-  orbitGesture.rotating = true;
+  orbitGesture.moved = true;
   const bounds = mindmapElement.getBoundingClientRect();
-  const currentAngle = Math.atan2(
-    event.clientY - bounds.top - bounds.height / 2,
-    event.clientX - bounds.left - bounds.width / 2,
-  );
-  let delta = currentAngle - orbitGesture.startAngle;
-  if (delta > Math.PI) {
-    delta -= 2 * Math.PI;
-  } else if (delta < -Math.PI) {
-    delta += 2 * Math.PI;
+  const centerX = bounds.left + bounds.width / 2;
+  const centerY = bounds.top + bounds.height / 2;
+  const currentRadius = Math.hypot(event.clientX - centerX, event.clientY - centerY);
+
+  if (
+    orbitGesture.mode !== "point" &&
+    orbitGesture.point &&
+    Math.abs(currentRadius - orbitGesture.startRadius) >= 10 &&
+    Math.abs(currentRadius - orbitLayout.radius) > 40
+  ) {
+    orbitGesture.mode = "point";
   }
 
-  const rotation =
-    ((orbitGesture.startRotation + (delta * 180) / Math.PI) % 360 + 360) % 360;
-  getActiveCenter().rotation = rotation;
-  updateOrbitLayout(rotation);
+  if (orbitGesture.mode === "point") {
+    const pointPosition = {
+      x: event.clientX - bounds.left - orbitGesture.pointOffsetX,
+      y: event.clientY - bounds.top - orbitGesture.pointOffsetY,
+    };
+    orbitGesture.pointPosition = pointPosition;
+    updateOrbitLayout(getActiveCenter().rotation ?? 0, {
+      node: orbitGesture.pointNode,
+      position: pointPosition,
+    });
+  } else {
+    orbitGesture.mode = "rotation";
+    orbitGesture.rotated = true;
+    const currentAngle = Math.atan2(event.clientY - centerY, event.clientX - centerX);
+    let delta = currentAngle - orbitGesture.startAngle;
+    if (delta > Math.PI) {
+      delta -= 2 * Math.PI;
+    } else if (delta < -Math.PI) {
+      delta += 2 * Math.PI;
+    }
+
+    const rotation =
+      ((orbitGesture.startRotation + (delta * 180) / Math.PI) % 360 + 360) % 360;
+    getActiveCenter().rotation = rotation;
+    updateOrbitLayout(rotation);
+  }
   event.preventDefault();
 });
 
@@ -373,14 +464,76 @@ function finishOrbitGesture(event) {
   if (!orbitGesture || orbitGesture.pointerId !== event.pointerId) {
     return;
   }
-  if (orbitGesture.rotating) {
+  const gesture = orbitGesture;
+  orbitGesture = null;
+
+  if (event.type === "pointerup" && gesture.pointNode) {
+    if (!gesture.moved && performance.now() - gesture.startedAt >= 500) {
+      suppressedPointClicks.add(gesture.pointNode);
+      openNodeEditor(gesture.point, getActiveCenter());
+    } else if (gesture.moved) {
+      suppressedPointClicks.add(gesture.pointNode);
+    }
+  }
+
+  if (gesture.rotated) {
     saveMindMap();
   }
-  orbitGesture = null;
+  if (gesture.mode === "point" && gesture.pointPosition) {
+    animatePointReturn(gesture);
+  }
+}
+
+function animatePointReturn(gesture) {
+  const pointReference = orbitLayout?.points.find(({ point }) => point === gesture.point);
+  if (!pointReference) {
+    return;
+  }
+
+  const index = orbitLayout.points.indexOf(pointReference);
+  const angle =
+    -Math.PI / 2 +
+    (2 * Math.PI * index) / orbitLayout.points.length +
+    ((getActiveCenter().rotation ?? 0) * Math.PI) / 180;
+  const targetPosition = {
+    x: orbitLayout.center.x + orbitLayout.radius * Math.cos(angle),
+    y: orbitLayout.center.y + orbitLayout.radius * Math.sin(angle),
+  };
+  const startPosition = gesture.pointPosition;
+  let startedAt = null;
+  const duration = 180;
+
+  const animate = (timestamp) => {
+    startedAt ??= timestamp;
+    const progress = Math.min((timestamp - startedAt) / duration, 1);
+    const easedProgress = 1 - (1 - progress) ** 3;
+    const position = {
+      x: startPosition.x + (targetPosition.x - startPosition.x) * easedProgress,
+      y: startPosition.y + (targetPosition.y - startPosition.y) * easedProgress,
+    };
+    updateOrbitLayout(getActiveCenter().rotation ?? 0, {
+      node: pointReference.node,
+      position,
+    });
+
+    if (progress < 1) {
+      pointReturnAnimation = window.requestAnimationFrame(animate);
+    } else {
+      pointReturnAnimation = 0;
+      updateOrbitLayout(getActiveCenter().rotation ?? 0);
+    }
+  };
+
+  pointReturnAnimation = window.requestAnimationFrame(animate);
 }
 
 window.addEventListener("pointerup", finishOrbitGesture);
 window.addEventListener("pointercancel", finishOrbitGesture);
+mindmapElement.addEventListener("contextmenu", (event) => {
+  if (orbitGesture) {
+    event.preventDefault();
+  }
+});
 
 document.querySelector("#open-add-form").addEventListener("click", () => {
   notice.textContent = "";
