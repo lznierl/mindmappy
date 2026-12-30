@@ -49,16 +49,37 @@ body {
 }
 
 .back-button {
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid #e0e6f0;
-  border-radius: 10px;
+  appearance: none;
+  position: fixed;
+  z-index: 10;
+  left: calc(16px + env(safe-area-inset-left));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #c8d2e4;
+  border-radius: 50%;
   background: #fff;
   color: #394762;
   cursor: pointer;
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 600;
+}
+
+.back-button svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.back-button:focus-visible {
+  outline: 2px solid #5574df;
+  outline-offset: 2px;
 }
 
 .breadcrumb {
@@ -372,18 +393,92 @@ h1 {
   color: #fff;
 }
 
-.form-button--delete {
-  width: 100%;
-  border-color: #e6caca;
-  color: #a34a4a;
-}
-
 .notice {
   min-height: 1.2em;
   margin: 0;
   color: #75819b;
   font-size: 0.8rem;
   text-align: center;
+}
+
+.black-hole {
+  position: fixed;
+  z-index: 20;
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #050507 0 34%, #17181d 43%, #393b43 58%, rgb(57 59 67 / 22%) 76%, transparent 100%);
+  filter: drop-shadow(0 0 7px rgb(20 21 26 / 35%));
+  pointer-events: none;
+  transition: transform 140ms ease, filter 140ms ease;
+}
+
+.black-hole.is-hovering {
+  transform: scale(1.12);
+  filter: drop-shadow(0 0 10px rgb(20 21 26 / 48%));
+}
+
+.point-drop-confirmation {
+  position: fixed;
+  z-index: 21;
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+}
+
+.point-drop-count {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid #e0e6f0;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 8px 22px rgb(42 61 98 / 8%);
+  color: #394762;
+  font-size: 0.9rem;
+}
+
+.point-drop-count[hidden] {
+  display: none;
+}
+
+.point-drop-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.point-drop-confirmation[hidden],
+.black-hole[hidden] {
+  display: none;
+}
+
+.point-drop-button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.point-drop-button--remove {
+  background: #b13b32;
+}
+
+.point-drop-button--cancel {
+  background: #202b45;
+}
+
+.mindmap-node--pending-removal {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 @media (max-height: 620px) {

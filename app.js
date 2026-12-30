@@ -1,6 +1,12 @@
 const nodeContainer = document.querySelector("#mindmap-nodes");
+const appElement = document.querySelector(".app");
 const mindmapElement = document.querySelector(".mindmap");
 const orbitElement = document.querySelector(".orbit");
+const pointDropTarget = document.querySelector("#point-drop-target");
+const pointDropConfirmation = document.querySelector("#point-drop-confirmation");
+const pointDropCount = document.querySelector("#point-drop-count");
+const confirmPointRemoval = document.querySelector("#confirm-point-removal");
+const cancelPointRemoval = document.querySelector("#cancel-point-removal");
 const addForm = document.querySelector("#add-form");
 const keywordInput = document.querySelector("#keyword-input");
 const notice = document.querySelector("#notice");
@@ -24,12 +30,12 @@ const nodeColors = [
   { value: "#3D4A5C", name: "Schiefergrau" },
 ];
 let editingNode = null;
-let editingParent = null;
 let selectedNodeColor = null;
 let orbitLayout = null;
 let orbitGesture = null;
 let pointReturnAnimation = 0;
 let pendingInsertionIndex = null;
+let pendingPointRemoval = null;
 const suppressedPointClicks = new WeakSet();
 
 function createExampleMindMap() {
@@ -105,6 +111,55 @@ function getActiveCenter() {
   return activePath.length ? activePath[activePath.length - 1] : mindMap;
 }
 
+function countDescendants(node) {
+  const pendingNodes = [...node.children];
+  let count = 0;
+  while (pendingNodes.length) {
+    const current = pendingNodes.pop();
+    count += 1;
+    pendingNodes.push(...current.children);
+  }
+  return count;
+}
+
+function isPointerOverDropTarget(clientX, clientY) {
+  const bounds = pointDropTarget.getBoundingClientRect();
+  return (
+    clientX >= bounds.left &&
+    clientX <= bounds.right &&
+    clientY >= bounds.top &&
+    clientY <= bounds.bottom
+  );
+}
+
+function updateDropTargetHover(clientX, clientY) {
+  pointDropTarget.classList.toggle(
+    "is-hovering",
+    isPointerOverDropTarget(clientX, clientY),
+  );
+}
+
+function hideDropTarget() {
+  pointDropTarget.hidden = true;
+  pointDropTarget.classList.remove("is-hovering");
+}
+
+function showPointRemovalConfirmation(gesture) {
+  const descendantCount = countDescendants(gesture.point);
+  pointDropCount.hidden = descendantCount === 0;
+  pointDropCount.textContent = `Enthält ${descendantCount} Unterpunkte`;
+  pendingPointRemoval = {
+    point: gesture.point,
+    parent: getActiveCenter(),
+    node: gesture.pointNode,
+    gesture,
+  };
+  gesture.pointNode.classList.add("mindmap-node--pending-removal");
+  appElement.inert = true;
+  pointDropConfirmation.hidden = false;
+  cancelPointRemoval.focus({ preventScroll: true });
+}
+
 function updateNavigation() {
   navigation.hidden = activePath.length === 0;
   appEyebrow.hidden = activePath.length > 0;
@@ -141,18 +196,16 @@ function updateColorSelection() {
   });
 }
 
-function openNodeEditor(node, parent) {
+function openNodeEditor(node) {
   editingNode = node;
-  editingParent = parent;
   selectedNodeColor = node.color ?? null;
   nodeTextInput.value = node.text;
   nodeTextInput.setCustomValidity("");
-  document.querySelector("#delete-current-point").disabled = node === mindMap;
   updateColorSelection();
   nodeEditor.showModal();
 }
 
-function addLongPressEditor(element, point, parent, onTap) {
+function addLongPressEditor(element, point, onTap) {
   let gesture = null;
   let suppressClick = false;
 
@@ -180,7 +233,7 @@ function addLongPressEditor(element, point, parent, onTap) {
       currentGesture.timer = null;
       currentGesture.longPressed = true;
       suppressClick = true;
-      openNodeEditor(point, parent);
+      openNodeEditor(point);
     }, 500);
     element.setPointerCapture(event.pointerId);
   });
@@ -208,7 +261,7 @@ function addLongPressEditor(element, point, parent, onTap) {
       Date.now() - gesture.startedAt >= 500
     ) {
       gesture.longPressed = true;
-      openNodeEditor(point, parent);
+      openNodeEditor(point);
     }
     if (gesture.timer) {
       window.clearTimeout(gesture.timer);
@@ -317,10 +370,9 @@ function renderMindMap() {
   if (activeCenter.color) {
     centerNode.style.backgroundColor = activeCenter.color;
   }
-  const activeParent = activePath[activePath.length - 2] ?? (activePath.length ? mindMap : null);
-  addLongPressEditor(centerNode, activeCenter, activeParent, (event) => {
+  addLongPressEditor(centerNode, activeCenter, (event) => {
     if (event.detail === 0) {
-      openNodeEditor(activeCenter, activeParent);
+      openNodeEditor(activeCenter);
     }
   });
   nodeContainer.append(centerNode);
@@ -485,6 +537,8 @@ window.addEventListener("pointermove", (event) => {
       y: event.clientY - bounds.top - orbitGesture.pointOffsetY,
     };
     orbitGesture.pointPosition = pointPosition;
+    pointDropTarget.hidden = false;
+    updateDropTargetHover(event.clientX, event.clientY);
     updateOrbitLayout(getActiveCenter().rotation ?? 0, {
       node: orbitGesture.pointNode,
       position: pointPosition,
@@ -515,10 +569,14 @@ function finishOrbitGesture(event) {
   const gesture = orbitGesture;
   orbitGesture = null;
 
-  if (event.type === "pointerup" && gesture.pointNode) {
-    if (!gesture.moved && performance.now() - gesture.startedAt >= 500) {
+  if (gesture.pointNode) {
+    if (
+      event.type === "pointerup" &&
+      !gesture.moved &&
+      performance.now() - gesture.startedAt >= 500
+    ) {
       suppressedPointClicks.add(gesture.pointNode);
-      openNodeEditor(gesture.point, getActiveCenter());
+      openNodeEditor(gesture.point);
     } else if (gesture.moved) {
       suppressedPointClicks.add(gesture.pointNode);
     }
@@ -528,7 +586,26 @@ function finishOrbitGesture(event) {
     saveMindMap();
   }
   if (gesture.mode === "point" && gesture.pointPosition) {
-    animatePointReturn(gesture);
+    const bounds = mindmapElement.getBoundingClientRect();
+    gesture.pointPosition = {
+      x: event.clientX - bounds.left - gesture.pointOffsetX,
+      y: event.clientY - bounds.top - gesture.pointOffsetY,
+    };
+    updateOrbitLayout(getActiveCenter().rotation ?? 0, {
+      node: gesture.pointNode,
+      position: gesture.pointPosition,
+    });
+    const droppedOnTarget =
+      event.type === "pointerup" &&
+      isPointerOverDropTarget(event.clientX, event.clientY);
+    hideDropTarget();
+    if (droppedOnTarget) {
+      showPointRemovalConfirmation(gesture);
+    } else {
+      animatePointReturn(gesture);
+    }
+  } else {
+    hideDropTarget();
   }
 }
 
@@ -575,6 +652,64 @@ function animatePointReturn(gesture) {
   pointReturnAnimation = window.requestAnimationFrame(animate);
 }
 
+function cancelPendingPointRemoval() {
+  if (!pendingPointRemoval) {
+    return;
+  }
+
+  const pending = pendingPointRemoval;
+  pendingPointRemoval = null;
+  appElement.inert = false;
+  pointDropConfirmation.hidden = true;
+  pointDropCount.hidden = true;
+  pointDropCount.textContent = "";
+  pending.node.classList.remove("mindmap-node--pending-removal");
+  pending.node.focus({ preventScroll: true });
+  animatePointReturn(pending.gesture);
+}
+
+function deleteMindMapPoint(point, parent) {
+  if (!point || point === mindMap || !parent) {
+    notice.textContent = "Der Startpunkt kann nicht gelöscht werden.";
+    return false;
+  }
+
+  const pointIndex = parent.children.indexOf(point);
+  if (pointIndex === -1) {
+    notice.textContent = "Der Punkt konnte nicht gefunden werden.";
+    return false;
+  }
+
+  const wasActiveCenter = point === getActiveCenter();
+  parent.children.splice(pointIndex, 1);
+  if (wasActiveCenter && activePath.length > 0) {
+    activePath.pop();
+  }
+  updateNavigation();
+  saveMindMap();
+  renderMindMap();
+  return true;
+}
+
+cancelPointRemoval.addEventListener("click", cancelPendingPointRemoval);
+
+confirmPointRemoval.addEventListener("click", () => {
+  if (!pendingPointRemoval) {
+    return;
+  }
+
+  const pending = pendingPointRemoval;
+  pendingPointRemoval = null;
+  appElement.inert = false;
+  pointDropConfirmation.hidden = true;
+  pointDropCount.hidden = true;
+  pointDropCount.textContent = "";
+  pending.node.classList.remove("mindmap-node--pending-removal");
+  if (!deleteMindMapPoint(pending.point, pending.parent)) {
+    animatePointReturn(pending.gesture);
+  }
+});
+
 window.addEventListener("pointerup", finishOrbitGesture);
 window.addEventListener("pointercancel", finishOrbitGesture);
 mindmapElement.addEventListener("contextmenu", (event) => {
@@ -615,8 +750,7 @@ addForm.addEventListener("submit", (event) => {
 });
 
 editTitleTrigger.addEventListener("click", () => {
-  const parent = activePath[activePath.length - 2] ?? mindMap;
-  openNodeEditor(getActiveCenter(), parent);
+  openNodeEditor(getActiveCenter());
 });
 
 nodeColors.forEach(({ value, name }) => {
@@ -665,33 +799,6 @@ document.querySelector("#cancel-node-edit").addEventListener("click", () => {
   nodeEditor.close();
 });
 
-document.querySelector("#delete-current-point").addEventListener("click", () => {
-  const point = editingNode;
-  if (!point || point === mindMap || !editingParent) {
-    notice.textContent = "Der Startpunkt kann nicht gelöscht werden.";
-    return;
-  }
-  if (!window.confirm(`„${point.text}“ und alle Unterpunkte löschen?`)) {
-    return;
-  }
-
-  const pointIndex = editingParent.children.indexOf(point);
-  if (pointIndex === -1) {
-    notice.textContent = "Der Punkt konnte nicht gefunden werden.";
-    return;
-  }
-
-  const wasActiveCenter = point === getActiveCenter();
-  editingParent.children.splice(pointIndex, 1);
-  if (wasActiveCenter && activePath.length > 0) {
-    activePath.pop();
-  }
-  nodeEditor.close();
-  updateNavigation();
-  saveMindMap();
-  renderMindMap();
-});
-
 document.querySelector("#go-back").addEventListener("click", () => {
   activePath.pop();
   closeAddForm();
@@ -702,7 +809,6 @@ document.querySelector("#go-back").addEventListener("click", () => {
 
 nodeEditor.addEventListener("close", () => {
   editingNode = null;
-  editingParent = null;
   selectedNodeColor = null;
 });
 
