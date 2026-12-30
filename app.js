@@ -39,28 +39,16 @@ const mindMapDateFormatter = new Intl.DateTimeFormat("de-DE", {
   timeStyle: "short",
 });
 const nodeColors = [
-  { value: "#3155B7", name: "Blau" },
-  { value: "#1F6B4F", name: "Grün" },
-  { value: "#6B3FA0", name: "Violett" },
-  { value: "#B13B32", name: "Rot" },
-  { value: "#8A5700", name: "Ocker" },
-  { value: "#3D4A5C", name: "Schiefergrau" },
-  { value: "#FFF599", name: "Hellgelb", textColor: "#222222" },
-  { value: "#FFE8C2", name: "Hellorange", textColor: "#222222" },
-  { value: "#FFCF9F", name: "Apricot", textColor: "#222222" },
-  { value: "#FAADA4", name: "Koralle", textColor: "#222222" },
-  { value: "#E9ED98", name: "Lindgrün", textColor: "#222222" },
-  { value: "#B6EDA6", name: "Hellgrün", textColor: "#222222" },
-  { value: "#A6F5D8", name: "Mint", textColor: "#222222" },
-  { value: "#B7E7F4", name: "Hellblau", textColor: "#222222" },
-  { value: "#9FC4FC", name: "Pastellblau", textColor: "#222222" },
-  { value: "#D6BDFD", name: "Lavendel", textColor: "#222222" },
-  { value: "#FFBBFA", name: "Rosa", textColor: "#222222" },
-  { value: "#FFB8CA", name: "Pink", textColor: "#222222" },
-  { value: "#BCAEA1", name: "Taupe", textColor: "#222222" },
-  { value: "#D3C09B", name: "Sand", textColor: "#222222" },
-  { value: "#DDDDDD", name: "Grau", textColor: "#222222" },
-  { value: "#67727E", name: "Dunkelgrau", textColor: "#FFFFFF" },
+  { value: "#ffd6d6", name: "Rosa", textColor: "#222222" },
+  { value: "#f9fddc", name: "Cremegrün", textColor: "#222222" },
+  { value: "#d3ffd1", name: "Pastellgrün", textColor: "#222222" },
+  { value: "#ccfbff", name: "Pastellblau", textColor: "#222222" },
+  { value: "#ded0ff", name: "Lavendel", textColor: "#222222" },
+  { value: "#ffe4c7", name: "Apricot", textColor: "#222222" },
+  { value: "#ffd6ee", name: "Hellrosa", textColor: "#222222" },
+  { value: "#d6e4ff", name: "Himmelblau", textColor: "#222222" },
+  { value: "#fff1b8", name: "Hellgelb", textColor: "#222222" },
+  { value: "#eadfd3", name: "Sand", textColor: "#222222" },
 ];
 const mindMapGrainColors = [
   { red: 255, green: 214, blue: 214 },
@@ -319,13 +307,63 @@ function isValidNode(node) {
       current.children.length > 8 ||
       (current.rotation !== undefined && !Number.isFinite(current.rotation)) ||
       (current.color !== undefined &&
-        !nodeColors.some((color) => color.value === current.color))
+        (typeof current.color !== "string" ||
+          !/^#[0-9a-f]{6}$/i.test(current.color)))
     ) {
       return false;
     }
     pendingNodes.push(...current.children);
   }
   return true;
+}
+
+function getClosestNodeColor(color) {
+  const red = Number.parseInt(color.slice(1, 3), 16);
+  const green = Number.parseInt(color.slice(3, 5), 16);
+  const blue = Number.parseInt(color.slice(5, 7), 16);
+  let closestColor = nodeColors[0].value;
+  let shortestDistance = Infinity;
+
+  nodeColors.forEach(({ value }) => {
+    const candidateRed = Number.parseInt(value.slice(1, 3), 16);
+    const candidateGreen = Number.parseInt(value.slice(3, 5), 16);
+    const candidateBlue = Number.parseInt(value.slice(5, 7), 16);
+    const distance =
+      (red - candidateRed) ** 2 +
+      (green - candidateGreen) ** 2 +
+      (blue - candidateBlue) ** 2;
+    if (distance < shortestDistance) {
+      closestColor = value;
+      shortestDistance = distance;
+    }
+  });
+
+  return closestColor;
+}
+
+function normalizeNodeColors(node) {
+  let changed = false;
+  const pendingNodes = [node];
+  while (pendingNodes.length) {
+    const current = pendingNodes.pop();
+    if (current.color !== undefined) {
+      const closestColor = getClosestNodeColor(current.color);
+      if (current.color !== closestColor) {
+        current.color = closestColor;
+        changed = true;
+      }
+    }
+    pendingNodes.push(...current.children);
+  }
+  return changed;
+}
+
+function normalizeMindMapColors(entries) {
+  let changed = false;
+  entries.forEach((entry) => {
+    changed = normalizeNodeColors(entry.inhalt) || changed;
+  });
+  return changed;
 }
 
 function isValidMindMapEntry(entry) {
@@ -382,6 +420,7 @@ function loadLegacyMindMap() {
 
     const parsedMindMap = JSON.parse(savedMindMap);
     if (isValidNode(parsedMindMap)) {
+      normalizeNodeColors(parsedMindMap);
       return parsedMindMap;
     }
   } catch {
@@ -414,6 +453,17 @@ function loadMindMaps() {
       parsedMindMaps = null;
     }
     if (isValidMindMaps(parsedMindMaps)) {
+      if (normalizeMindMapColors(parsedMindMaps)) {
+        try {
+          window.localStorage.setItem(
+            mapsStorageKey,
+            JSON.stringify(parsedMindMaps),
+          );
+        } catch {
+          notice.textContent =
+            "Die angepassten Punktfarben konnten nicht im Browser gespeichert werden.";
+        }
+      }
       return parsedMindMaps;
     }
 
@@ -558,6 +608,7 @@ async function restoreMindMapFromFile(file) {
     notice.textContent = "Die ausgewählte Datei ist keine gültige Mindmap-Sicherung.";
     return;
   }
+  normalizeMindMapColors(restoredMindMaps);
   if (!window.confirm("Aktuelle Mindmaps ersetzen?")) {
     return;
   }
@@ -616,7 +667,7 @@ function renderMindMapList() {
     const name = document.createElement("span");
     const changed = document.createElement("span");
     const created = document.createElement("span");
-    const centerColor = entry.inhalt.color ?? "#5574df";
+    const centerColor = entry.inhalt.color ?? nodeColors[0].value;
 
     button.type = "button";
     button.className = "map-list-entry";
@@ -670,7 +721,9 @@ function showMindMapHome() {
 function openNewMindMapEditor() {
   pendingMindMapCreation = true;
   pendingNodeCreation = null;
-  openNodeEditor({ text: "", children: [] }, true);
+  const color =
+    nodeColors[Math.floor(Math.random() * nodeColors.length)].value;
+  openNodeEditor({ text: "", children: [], color }, true);
 }
 
 function isPointerOverDropTarget(clientX, clientY) {
@@ -1092,7 +1145,8 @@ function renderMindMap() {
   if (activeCenter.color) {
     centerNode.style.backgroundColor = activeCenter.color;
     centerNode.style.color =
-      nodeColors.find(({ value }) => value === activeCenter.color)?.textColor ?? "#fff";
+      nodeColors.find(({ value }) => value === activeCenter.color)?.textColor ??
+      "#222222";
   }
   addLongPressEditor(centerNode, activeCenter, (event) => {
     if (event.detail === 0) {
@@ -1134,9 +1188,9 @@ function renderMindMap() {
     }
     if (child.color) {
       node.style.backgroundColor = child.color;
-      node.style.borderColor = child.color;
       node.style.color =
-        nodeColors.find(({ value }) => value === child.color)?.textColor ?? "#fff";
+        nodeColors.find(({ value }) => value === child.color)?.textColor ??
+        "#222222";
     }
     node.setAttribute("aria-label", `${child.text} öffnen; lange drücken zum Bearbeiten`);
     addOrbitPointInteraction(node, () => {
