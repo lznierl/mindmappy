@@ -11,61 +11,7 @@
   <body class="is-home">
     <div class="home-background" aria-hidden="true">
       <div class="home-color-field"></div>
-      <svg class="home-background-texture" viewBox="0 0 1000 1000" preserveAspectRatio="none">
-        <defs>
-          <path
-            id="home-wave-shape"
-            d="M -500 -560 C -170 -390 -80 -170 190 -5 C 455 155 510 340 790 515 C 1040 670 1120 900 1500 1080 L 1500 1290 C 1120 1110 1010 900 700 725 C 410 560 390 365 120 205 C -150 45 -200 -175 -500 -360 Z"
-          />
-          <filter id="home-grain-filter" x="0" y="0" width="160" height="160" filterUnits="userSpaceOnUse">
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.55"
-              numOctaves="2"
-              seed="4"
-              stitchTiles="stitch"
-            />
-            <feColorMatrix type="saturate" values="0" />
-            <feComponentTransfer>
-              <feFuncA type="table" tableValues="0 0.24" />
-            </feComponentTransfer>
-          </filter>
-          <pattern id="home-grain-pattern" width="160" height="160" patternUnits="userSpaceOnUse">
-            <rect width="160" height="160" filter="url(#home-grain-filter)" />
-          </pattern>
-          <linearGradient id="home-wave-softness" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#fff" stop-opacity="0" />
-            <stop offset="0.28" stop-color="#fff" stop-opacity="0.25" />
-            <stop offset="0.52" stop-color="#fff" stop-opacity="0.92" />
-            <stop offset="0.76" stop-color="#fff" stop-opacity="0.25" />
-            <stop offset="1" stop-color="#fff" stop-opacity="0" />
-          </linearGradient>
-          <linearGradient
-            id="home-wave-tint"
-            x1="0"
-            y1="0"
-            x2="1000"
-            y2="1000"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop offset="0" stop-color="#ffd6d6" />
-            <stop offset="0.25" stop-color="#f9fddc" />
-            <stop offset="0.5" stop-color="#d3ffd1" />
-            <stop offset="0.75" stop-color="#ccfbff" />
-            <stop offset="1" stop-color="#ded0ff" />
-          </linearGradient>
-        </defs>
-        <rect width="1000" height="1000" fill="url(#home-grain-pattern)" opacity="0.28" />
-        <g class="home-wave-rest">
-          <use href="#home-wave-shape" fill="url(#home-wave-tint)" />
-          <use href="#home-wave-shape" fill="url(#home-grain-pattern)" opacity="0.55" />
-        </g>
-        <g class="home-wave-track">
-          <use href="#home-wave-shape" fill="url(#home-wave-softness)" />
-          <use href="#home-wave-shape" fill="url(#home-wave-tint)" opacity="0.16" />
-          <use href="#home-wave-shape" fill="url(#home-grain-pattern)" opacity="0.55" />
-        </g>
-      </svg>
+      <canvas class="home-grain-canvas" id="home-grain-canvas"></canvas>
     </div>
     <main class="app">
       <header class="app-header">

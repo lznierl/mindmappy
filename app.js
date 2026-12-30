@@ -11,6 +11,9 @@ const notice = document.querySelector("#notice");
 const navigation = document.querySelector("#map-navigation");
 const breadcrumb = document.querySelector("#breadcrumb");
 const appTitleText = document.querySelector("#app-title-text");
+const homeGrainCanvas = document.querySelector("#home-grain-canvas");
+const homeGrainContext = homeGrainCanvas.getContext("2d");
+const reducedMotionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
 const homeButton = document.querySelector("#go-home");
 const editTitleTrigger = document.querySelector("#edit-title-trigger");
 const mapHome = document.querySelector("#map-home");
@@ -70,7 +73,203 @@ let pendingNodeCreation = null;
 let pendingMindMapCreation = false;
 let pendingPointRemoval = null;
 let currentMindMapId = null;
+let prefersReducedMotion = reducedMotionPreference.matches;
+let homeBackgroundActive = false;
+let homeGrainFrameId = null;
+let homeGrainPauseTimer = null;
+let homeGrainCycleStartedAt = 0;
+let homeGrainWidth = 0;
+let homeGrainHeight = 0;
+let homeGrainPixelRatio = 0;
+let homeGrains = [];
 const suppressedPointClicks = new WeakSet();
+
+function resizeHomeGrainCanvas() {
+  if (!homeGrainContext) {
+    return false;
+  }
+
+  const bounds = homeGrainCanvas.getBoundingClientRect();
+  const width = Math.max(1, bounds.width);
+  const height = Math.max(1, bounds.height);
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  const pixelWidth = Math.max(1, Math.round(width * pixelRatio));
+  const pixelHeight = Math.max(1, Math.round(height * pixelRatio));
+  const sizeChanged =
+    width !== homeGrainWidth ||
+    height !== homeGrainHeight ||
+    pixelRatio !== homeGrainPixelRatio;
+
+  if (
+    sizeChanged ||
+    homeGrainCanvas.width !== pixelWidth ||
+    homeGrainCanvas.height !== pixelHeight
+  ) {
+    homeGrainCanvas.width = pixelWidth;
+    homeGrainCanvas.height = pixelHeight;
+    homeGrainWidth = width;
+    homeGrainHeight = height;
+    homeGrainPixelRatio = pixelRatio;
+    const grainCount = Math.min(2500, Math.ceil((width * height) / 160));
+    const columns = Math.max(1, Math.round(Math.sqrt((grainCount * width) / height)));
+    const rows = Math.max(1, Math.floor(grainCount / columns));
+    const cellWidth = width / columns;
+    const cellHeight = height / rows;
+    homeGrains = Array.from(
+      { length: Math.min(grainCount, columns * rows) },
+      (_, index) => {
+        const column = index % columns;
+        const row = Math.floor(index / columns);
+        const x = (column + Math.random()) * cellWidth;
+        const y = (row + Math.random()) * cellHeight;
+        const isLight = Math.random() < 0.65;
+        return {
+          x,
+          y,
+          diagonal: (x / width + y / height) / 2,
+          size: 1 + Math.random(),
+          red: isLight ? 255 : 164 + Math.round(Math.random() * 30),
+          green: isLight
+            ? 249 + Math.round(Math.random() * 6)
+            : 143 + Math.round(Math.random() * 28),
+          blue: isLight
+            ? 237 + Math.round(Math.random() * 18)
+            : 123 + Math.round(Math.random() * 30),
+          alpha: isLight ? 0.3 : 0.18,
+        };
+      },
+    );
+  }
+
+  homeGrainContext.setTransform(
+    homeGrainCanvas.width / width,
+    0,
+    0,
+    homeGrainCanvas.height / height,
+    0,
+    0,
+  );
+  return true;
+}
+
+function drawHomeGrains(progress, moveWave) {
+  if (!resizeHomeGrainCanvas()) {
+    return;
+  }
+
+  homeGrainContext.clearRect(0, 0, homeGrainWidth, homeGrainHeight);
+  const waveCenter = -0.4 + progress * 1.8;
+  const waveSigma = 0.25 / 2.355;
+
+  homeGrains.forEach((grain) => {
+    const distance = grain.diagonal - waveCenter;
+    const influence =
+      moveWave && Math.abs(distance) < 0.45
+        ? Math.exp(-0.5 * (distance / waveSigma) ** 2)
+        : 0;
+    const size = grain.size * (1 + influence * 0.55);
+    const lift = influence * 10;
+    const red = Math.round(grain.red + (255 - grain.red) * influence);
+    const green = Math.round(grain.green + (255 - grain.green) * influence);
+    const blue = Math.round(grain.blue + (255 - grain.blue) * influence);
+    const alpha = grain.alpha + (0.88 - grain.alpha) * influence;
+
+    homeGrainContext.fillStyle = `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+    homeGrainContext.shadowColor =
+      influence > 0.04 ? `rgba(94, 78, 105, ${influence * 0.18})` : "transparent";
+    homeGrainContext.shadowBlur = influence * 2.5;
+    homeGrainContext.shadowOffsetY = influence * 1.2;
+    homeGrainContext.fillRect(
+      grain.x - size / 2,
+      grain.y - lift - size / 2,
+      size,
+      size,
+    );
+  });
+
+  homeGrainContext.shadowColor = "transparent";
+  homeGrainContext.shadowBlur = 0;
+  homeGrainContext.shadowOffsetY = 0;
+}
+
+function stopHomeGrainCycle() {
+  if (homeGrainFrameId !== null) {
+    window.cancelAnimationFrame(homeGrainFrameId);
+    homeGrainFrameId = null;
+  }
+  if (homeGrainPauseTimer !== null) {
+    window.clearTimeout(homeGrainPauseTimer);
+    homeGrainPauseTimer = null;
+  }
+}
+
+function startHomeGrainCycle() {
+  if (!homeBackgroundActive || prefersReducedMotion || !homeGrainContext) {
+    return;
+  }
+
+  resizeHomeGrainCanvas();
+  homeGrainCycleStartedAt = performance.now();
+  homeGrainFrameId = window.requestAnimationFrame(renderHomeGrainFrame);
+}
+
+function renderHomeGrainFrame(timestamp) {
+  homeGrainFrameId = null;
+  if (!homeBackgroundActive || prefersReducedMotion) {
+    return;
+  }
+
+  const progress = Math.min((timestamp - homeGrainCycleStartedAt) / 5000, 1);
+  drawHomeGrains(progress, true);
+  if (progress < 1) {
+    homeGrainFrameId = window.requestAnimationFrame(renderHomeGrainFrame);
+    return;
+  }
+
+  homeGrainPauseTimer = window.setTimeout(() => {
+    homeGrainPauseTimer = null;
+    startHomeGrainCycle();
+  }, 2500);
+}
+
+function setHomeBackgroundActive(isActive) {
+  if (homeBackgroundActive === isActive) {
+    return;
+  }
+  homeBackgroundActive = isActive;
+  if (!isActive) {
+    stopHomeGrainCycle();
+    return;
+  }
+  if (!homeGrainContext) {
+    console.error("Canvas 2D context is unavailable for the home background.");
+    return;
+  }
+  if (prefersReducedMotion) {
+    drawHomeGrains(0, false);
+    return;
+  }
+  startHomeGrainCycle();
+}
+
+function updateHomeGrainMotionPreference(event) {
+  prefersReducedMotion = event.matches;
+  if (!homeBackgroundActive) {
+    return;
+  }
+  stopHomeGrainCycle();
+  if (prefersReducedMotion) {
+    drawHomeGrains(0, false);
+  } else {
+    startHomeGrainCycle();
+  }
+}
+
+function redrawStaticHomeGrainsOnResize() {
+  if (homeBackgroundActive && prefersReducedMotion) {
+    drawHomeGrains(0, false);
+  }
+}
 
 function createExampleMindMap() {
   return {
@@ -494,6 +693,7 @@ function updateNavigation() {
   const isMapView = getCurrentMindMapRecord() !== null;
   const isNested = activePath.length > 0;
   document.body.classList.toggle("is-home", !isMapView);
+  setHomeBackgroundActive(!isMapView);
   mapHome.hidden = isMapView;
   mindmapStage.hidden = !isMapView;
   backupMenu.hidden = isMapView;
@@ -1385,6 +1585,9 @@ nodeEditor.addEventListener("close", () => {
   pendingNodeCreation = null;
   pendingMindMapCreation = false;
 });
+
+reducedMotionPreference.addEventListener("change", updateHomeGrainMotionPreference);
+window.addEventListener("resize", redrawStaticHomeGrainsOnResize);
 
 const resizeObserver = new ResizeObserver(renderMindMap);
 resizeObserver.observe(mindmapElement);

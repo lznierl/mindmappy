@@ -45,69 +45,15 @@ body.is-home .home-background {
     #ccfbff 75%,
     #ded0ff 100%
   );
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 9%, transparent 53%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 9%, transparent 53%);
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
 }
 
-.home-background-texture {
+.home-grain-canvas {
   position: absolute;
   inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    #000 0%,
-    #000 9%,
-    rgb(0 0 0 / 65%) 53%,
-    rgb(0 0 0 / 25%) 78%,
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    #000 0%,
-    #000 9%,
-    rgb(0 0 0 / 65%) 53%,
-    rgb(0 0 0 / 25%) 78%,
-    transparent 100%
-  );
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-}
-
-.home-wave-track {
-  transform-box: view-box;
-  animation: home-wave-sweep 7.5s linear infinite;
-}
-
-.home-wave-rest {
-  opacity: 0.34;
-}
-
-@keyframes home-wave-sweep {
-  0% {
-    transform: translate(-160%, -160%);
-    opacity: 0;
-  }
-
-  5% {
-    opacity: 0.92;
-  }
-
-  62% {
-    opacity: 0.92;
-  }
-
-  66.6667% {
-    transform: translate(160%, 160%);
-    opacity: 0;
-  }
-
-  100% {
-    transform: translate(160%, 160%);
-    opacity: 0;
-  }
+  pointer-events: none;
 }
 
 .app {
@@ -490,14 +436,6 @@ body.is-home .backup-menu-trigger[aria-expanded="true"] {
 
 .map-list-empty[hidden] {
   display: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .home-wave-track {
-    animation: none;
-    transform: none;
-    opacity: 0.35;
-  }
 }
 
 .backup-menu-items button {
