@@ -181,7 +181,7 @@ body.is-home #app-heading {
 
 body.is-home .app-header {
   position: fixed;
-  top: calc(16px + env(safe-area-inset-top));
+  top: calc(40px + env(safe-area-inset-top));
   left: calc(16px + env(safe-area-inset-left));
   width: auto;
 }
@@ -332,6 +332,8 @@ body.is-home .backup-menu-trigger[aria-expanded="true"] {
   position: fixed;
   z-index: 0;
   inset: 0;
+  top: calc(91px + env(safe-area-inset-top));
+  bottom: env(safe-area-inset-bottom);
   display: grid;
   place-items: center;
   padding-right: calc(20px + env(safe-area-inset-right));
