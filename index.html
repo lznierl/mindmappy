@@ -18,24 +18,20 @@
         </h1>
       </header>
 
-      <div class="edit-controls">
-        <button class="edit-toggle" id="toggle-edit-mode" type="button" aria-pressed="false">Bearbeiten</button>
-      </div>
-
       <nav class="map-navigation" id="map-navigation" aria-label="Mindmap-Navigation" hidden>
         <button class="back-button" id="go-back" type="button">Zurück</button>
         <p class="breadcrumb" id="breadcrumb" aria-label="Aktueller Pfad"></p>
       </nav>
 
-      <section class="mindmap" aria-label="Mindmap mit dem Zentrum Start">
-        <svg class="connections" aria-hidden="true"></svg>
-        <div class="mindmap-nodes" id="mindmap-nodes"></div>
-      </section>
+      <div class="mindmap-stage">
+        <section class="mindmap" aria-label="Mindmap mit dem Zentrum Start">
+          <svg class="connections" aria-hidden="true"></svg>
+          <div class="mindmap-nodes" id="mindmap-nodes"></div>
+        </section>
+      </div>
 
       <div class="mindmap-actions">
-        <button class="add-button" id="open-add-form" type="button" aria-label="Stichwort hinzufügen">
-          <span aria-hidden="true">+</span>
-        </button>
+        <p class="notice" id="notice" role="status" aria-live="polite"></p>
         <form class="add-form" id="add-form" hidden>
           <label for="keyword-input">Neues Stichwort</label>
           <input id="keyword-input" name="keyword" type="text" autocomplete="off" />
@@ -44,7 +40,9 @@
             <button class="form-button" id="cancel-add" type="button">Abbrechen</button>
           </div>
         </form>
-        <p class="notice" id="notice" role="status" aria-live="polite"></p>
+        <button class="add-button" id="open-add-form" type="button" aria-label="Stichwort hinzufügen">
+          <span aria-hidden="true">+</span>
+        </button>
       </div>
 
       <dialog class="node-editor" id="node-editor" aria-labelledby="editor-heading">

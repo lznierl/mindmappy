@@ -9,7 +9,6 @@ const breadcrumb = document.querySelector("#breadcrumb");
 const appEyebrow = document.querySelector("#app-eyebrow");
 const appTitleText = document.querySelector("#app-title-text");
 const editTitleTrigger = document.querySelector("#edit-title-trigger");
-const editModeToggle = document.querySelector("#toggle-edit-mode");
 const nodeEditor = document.querySelector("#node-editor");
 const nodeEditorForm = document.querySelector("#node-editor-form");
 const nodeTextInput = document.querySelector("#node-text-input");
@@ -27,7 +26,6 @@ const nodeColors = [
 let editingNode = null;
 let editingParent = null;
 let selectedNodeColor = null;
-let editMode = false;
 
 function createExampleMindMap() {
   return {
@@ -136,6 +134,90 @@ function openNodeEditor(node, parent) {
   nodeEditor.showModal();
 }
 
+function addLongPressEditor(element, point, parent, onTap) {
+  let gesture = null;
+  let suppressClick = false;
+
+  element.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) {
+      return;
+    }
+
+    suppressClick = false;
+    if (gesture?.timer) {
+      window.clearTimeout(gesture.timer);
+    }
+
+    gesture = {
+      pointerId: event.pointerId,
+      startedAt: Date.now(),
+      startX: event.clientX,
+      startY: event.clientY,
+      moved: false,
+      longPressed: false,
+      timer: null,
+    };
+    const currentGesture = gesture;
+    currentGesture.timer = window.setTimeout(() => {
+      currentGesture.timer = null;
+      currentGesture.longPressed = true;
+      suppressClick = true;
+      openNodeEditor(point, parent);
+    }, 500);
+    element.setPointerCapture(event.pointerId);
+  });
+
+  element.addEventListener("pointermove", (event) => {
+    if (!gesture || gesture.pointerId !== event.pointerId || gesture.longPressed) {
+      return;
+    }
+    if (Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) > 10) {
+      gesture.moved = true;
+      window.clearTimeout(gesture.timer);
+      gesture.timer = null;
+      suppressClick = true;
+    }
+  });
+
+  const endGesture = (event) => {
+    if (!gesture || gesture.pointerId !== event.pointerId) {
+      return;
+    }
+    if (
+      event.type === "pointerup" &&
+      !gesture.moved &&
+      !gesture.longPressed &&
+      Date.now() - gesture.startedAt >= 500
+    ) {
+      gesture.longPressed = true;
+      openNodeEditor(point, parent);
+    }
+    if (gesture.timer) {
+      window.clearTimeout(gesture.timer);
+    }
+    if (gesture.moved || gesture.longPressed || event.type === "pointercancel") {
+      suppressClick = true;
+    }
+    gesture = null;
+  };
+
+  element.addEventListener("pointerup", endGesture);
+  element.addEventListener("pointercancel", endGesture);
+  element.addEventListener("click", (event) => {
+    if (event.detail === 0) {
+      suppressClick = false;
+    }
+    if (suppressClick) {
+      event.preventDefault();
+      event.stopPropagation();
+      suppressClick = false;
+      return;
+    }
+    onTap(event);
+  });
+  element.addEventListener("contextmenu", (event) => event.preventDefault());
+}
+
 function renderMindMap() {
   const { width, height } = mindmapElement.getBoundingClientRect();
   const mapSize = Math.min(width, height);
@@ -154,19 +236,20 @@ function renderMindMap() {
   centerNode.type = "button";
   centerNode.className = "mindmap-node mindmap-node--center";
   centerNode.textContent = activeCenter.text;
-  centerNode.disabled = !editMode;
   centerNode.setAttribute(
     "aria-label",
-    editMode ? `${activeCenter.text} bearbeiten` : `${activeCenter.text}, aktuelles Zentrum`,
+    `${activeCenter.text}, lange drücken zum Bearbeiten`,
   );
   centerNode.style.width = `${centerSize}px`;
   centerNode.style.height = `${centerSize}px`;
   if (activeCenter.color) {
     centerNode.style.backgroundColor = activeCenter.color;
   }
-  centerNode.addEventListener("click", () => {
-    const parent = activePath[activePath.length - 2] ?? (activePath.length ? mindMap : null);
-    openNodeEditor(activeCenter, parent);
+  const activeParent = activePath[activePath.length - 2] ?? (activePath.length ? mindMap : null);
+  addLongPressEditor(centerNode, activeCenter, activeParent, (event) => {
+    if (event.detail === 0) {
+      openNodeEditor(activeCenter, activeParent);
+    }
   });
   nodeContainer.append(centerNode);
 
@@ -188,7 +271,6 @@ function renderMindMap() {
     node.type = "button";
     node.className = "mindmap-node mindmap-node--child";
     node.textContent = child.text;
-    node.setAttribute("aria-label", `${child.text} öffnen`);
     node.style.left = `${(point.x / width) * 100}%`;
     node.style.top = `${(point.y / height) * 100}%`;
     node.style.width = `${nodeSize}px`;
@@ -198,11 +280,8 @@ function renderMindMap() {
       node.style.borderColor = child.color;
       node.style.color = "#fff";
     }
-    node.addEventListener("click", () => {
-      if (editMode) {
-        openNodeEditor(child, activeCenter);
-        return;
-      }
+    node.setAttribute("aria-label", `${child.text} öffnen; lange drücken zum Bearbeiten`);
+    addLongPressEditor(node, child, activeCenter, () => {
       activePath.push(child);
       closeAddForm();
       notice.textContent = "";
@@ -253,15 +332,6 @@ addForm.addEventListener("submit", (event) => {
 editTitleTrigger.addEventListener("click", () => {
   const parent = activePath[activePath.length - 2] ?? mindMap;
   openNodeEditor(getActiveCenter(), parent);
-});
-
-editModeToggle.addEventListener("click", () => {
-  editMode = !editMode;
-  editModeToggle.textContent = editMode ? "Fertig" : "Bearbeiten";
-  editModeToggle.setAttribute("aria-pressed", `${editMode}`);
-  editModeToggle.classList.toggle("is-active", editMode);
-  notice.textContent = "";
-  renderMindMap();
 });
 
 nodeColors.forEach(({ value, name }) => {
