@@ -7,8 +7,6 @@ const pointDropConfirmation = document.querySelector("#point-drop-confirmation")
 const pointDropCount = document.querySelector("#point-drop-count");
 const confirmPointRemoval = document.querySelector("#confirm-point-removal");
 const cancelPointRemoval = document.querySelector("#cancel-point-removal");
-const addForm = document.querySelector("#add-form");
-const keywordInput = document.querySelector("#keyword-input");
 const notice = document.querySelector("#notice");
 const navigation = document.querySelector("#map-navigation");
 const breadcrumb = document.querySelector("#breadcrumb");
@@ -28,13 +26,31 @@ const nodeColors = [
   { value: "#B13B32", name: "Rot" },
   { value: "#8A5700", name: "Ocker" },
   { value: "#3D4A5C", name: "Schiefergrau" },
+  { value: "#FFF599", name: "Hellgelb", textColor: "#222222" },
+  { value: "#FFE8C2", name: "Hellorange", textColor: "#222222" },
+  { value: "#FFCF9F", name: "Apricot", textColor: "#222222" },
+  { value: "#FAADA4", name: "Koralle", textColor: "#222222" },
+  { value: "#E9ED98", name: "Lindgrün", textColor: "#222222" },
+  { value: "#B6EDA6", name: "Hellgrün", textColor: "#222222" },
+  { value: "#A6F5D8", name: "Mint", textColor: "#222222" },
+  { value: "#B7E7F4", name: "Hellblau", textColor: "#222222" },
+  { value: "#9FC4FC", name: "Pastellblau", textColor: "#222222" },
+  { value: "#D6BDFD", name: "Lavendel", textColor: "#222222" },
+  { value: "#FFBBFA", name: "Rosa", textColor: "#222222" },
+  { value: "#FFB8CA", name: "Pink", textColor: "#222222" },
+  { value: "#BCAEA1", name: "Taupe", textColor: "#222222" },
+  { value: "#D3C09B", name: "Sand", textColor: "#222222" },
+  { value: "#DDDDDD", name: "Grau", textColor: "#222222" },
+  { value: "#67727E", name: "Dunkelgrau", textColor: "#FFFFFF" },
 ];
+const textMeasureCanvas = document.createElement("canvas");
+const textMeasureContext = textMeasureCanvas.getContext("2d");
 let editingNode = null;
 let selectedNodeColor = null;
 let orbitLayout = null;
 let orbitGesture = null;
 let pointReturnAnimation = 0;
-let pendingInsertionIndex = null;
+let pendingNodeCreation = null;
 let pendingPointRemoval = null;
 const suppressedPointClicks = new WeakSet();
 
@@ -173,21 +189,18 @@ function updateNavigation() {
     .join(" \u203a ");
 }
 
-function closeAddForm() {
-  addForm.reset();
-  addForm.hidden = true;
-  pendingInsertionIndex = null;
-}
-
-function openAddFormAt(insertionIndex) {
+function openNewNodeEditorAt(insertionIndex) {
   notice.textContent = "";
   if (getActiveCenter().children.length >= 8) {
     notice.textContent = "Maximal 8 Stichwörter pro Zentrum.";
     return;
   }
-  pendingInsertionIndex = insertionIndex;
-  addForm.hidden = false;
-  keywordInput.focus();
+
+  pendingNodeCreation = {
+    parent: getActiveCenter(),
+    insertionIndex,
+  };
+  openNodeEditor({ text: "", children: [] }, true);
 }
 
 function updateColorSelection() {
@@ -196,13 +209,133 @@ function updateColorSelection() {
   });
 }
 
-function openNodeEditor(node) {
+function measureTextWidth(text, element, fontSize) {
+  const styles = window.getComputedStyle(element);
+  textMeasureContext.font = `${styles.fontWeight} ${fontSize}px ${styles.fontFamily}`;
+  return textMeasureContext.measureText(text).width;
+}
+
+function getTextWidthWithinCircle(element, fontSize, lineIndex, lineCount) {
+  const styles = window.getComputedStyle(element);
+  const bounds = element.getBoundingClientRect();
+  const width = bounds.width || Number.parseFloat(element.style.width);
+  const height = bounds.height || Number.parseFloat(element.style.height);
+  const padding = Math.max(
+    Number.parseFloat(styles.paddingTop),
+    Number.parseFloat(styles.paddingRight),
+    Number.parseFloat(styles.paddingBottom),
+    Number.parseFloat(styles.paddingLeft),
+  );
+  const border = Math.max(
+    Number.parseFloat(styles.borderTopWidth),
+    Number.parseFloat(styles.borderRightWidth),
+    Number.parseFloat(styles.borderBottomWidth),
+    Number.parseFloat(styles.borderLeftWidth),
+  );
+  const radius = Math.min(width, height) / 2 - padding - border;
+  const lineHeight = fontSize * 1.1;
+  const verticalOffset =
+    Math.abs(lineIndex - (lineCount - 1) / 2) * lineHeight + fontSize * 0.4;
+  return 2 * Math.sqrt(Math.max(0, radius ** 2 - verticalOffset ** 2));
+}
+
+function getFittingFontSize(element, lines, maximumFontSize) {
+  for (let fontSize = maximumFontSize; fontSize >= 10; fontSize -= 0.25) {
+    const fits = lines.every(
+      (line, index) =>
+        measureTextWidth(line, element, fontSize) <=
+        getTextWidthWithinCircle(element, fontSize, index, lines.length),
+    );
+    if (fits) {
+      return fontSize;
+    }
+  }
+  return null;
+}
+
+function splitTextAtBestWordBoundary(text, element) {
+  const words = text.trim().split(/\s+/);
+  if (words.length < 2) {
+    return null;
+  }
+
+  let bestSplit = null;
+  let bestWidth = Infinity;
+  for (let index = 1; index < words.length; index += 1) {
+    const lines = [words.slice(0, index).join(" "), words.slice(index).join(" ")];
+    const width = Math.max(
+      measureTextWidth(lines[0], element, 13),
+      measureTextWidth(lines[1], element, 13),
+    );
+    if (width < bestWidth) {
+      bestSplit = lines;
+      bestWidth = width;
+    }
+  }
+  return bestSplit;
+}
+
+function truncateLineToFit(line, element, fontSize, maxWidth) {
+  const words = line.trim().split(/\s+/).filter(Boolean);
+  let visibleText = "";
+  for (const word of words) {
+    const candidate = visibleText ? `${visibleText} ${word}` : word;
+    if (measureTextWidth(`${candidate}…`, element, fontSize) > maxWidth) {
+      break;
+    }
+    visibleText = candidate;
+  }
+
+  if (visibleText) {
+    return `${visibleText}…`;
+  }
+
+  const firstWord = words[0] ?? "";
+  let shortenedWord = "";
+  for (const character of firstWord) {
+    const candidate = `${shortenedWord}${character}`;
+    if (measureTextWidth(`${candidate}…`, element, fontSize) > maxWidth) {
+      break;
+    }
+    shortenedWord = candidate;
+  }
+  return `${shortenedWord}…`;
+}
+
+function fitNodeText(element, text, maximumFontSize) {
+  const originalLines = text.split(/\r?\n/);
+  let lines = originalLines.slice(0, 2);
+  if (originalLines.length > 2) {
+    lines[1] = `${lines[1]}…`;
+  }
+  let fontSize = getFittingFontSize(element, lines, maximumFontSize);
+  if (lines.length === 1 && (fontSize === null || fontSize < 13)) {
+    lines = splitTextAtBestWordBoundary(lines[0], element) ?? lines;
+    fontSize = getFittingFontSize(element, lines, maximumFontSize);
+  }
+  fontSize ??= 10;
+
+  element.style.fontSize = `${fontSize}px`;
+  element.textContent = lines
+    .map((line, index) => {
+      const maxWidth = getTextWidthWithinCircle(element, fontSize, index, lines.length);
+      return measureTextWidth(line, element, fontSize) <= maxWidth
+        ? line
+        : truncateLineToFit(line, element, fontSize, maxWidth);
+    })
+    .join("\n");
+}
+
+function openNodeEditor(node, focusText = false) {
   editingNode = node;
   selectedNodeColor = node.color ?? null;
   nodeTextInput.value = node.text;
   nodeTextInput.setCustomValidity("");
   updateColorSelection();
   nodeEditor.showModal();
+  if (focusText) {
+    nodeTextInput.focus();
+  }
 }
 
 function addLongPressEditor(element, point, onTap) {
@@ -360,44 +493,46 @@ function renderMindMap() {
   const centerNode = document.createElement("button");
   centerNode.type = "button";
   centerNode.className = "mindmap-node mindmap-node--center";
-  centerNode.textContent = activeCenter.text;
   centerNode.setAttribute(
     "aria-label",
     `${activeCenter.text}, lange drücken zum Bearbeiten`,
   );
   centerNode.style.width = `${centerSize}px`;
   centerNode.style.height = `${centerSize}px`;
+  nodeContainer.append(centerNode);
+  fitNodeText(centerNode, activeCenter.text, 16.8);
   if (activeCenter.color) {
     centerNode.style.backgroundColor = activeCenter.color;
+    centerNode.style.color =
+      nodeColors.find(({ value }) => value === activeCenter.color)?.textColor ?? "#fff";
   }
   addLongPressEditor(centerNode, activeCenter, (event) => {
     if (event.detail === 0) {
       openNodeEditor(activeCenter);
     }
   });
-  nodeContainer.append(centerNode);
 
   activeCenter.children.forEach((child) => {
     const node = document.createElement("button");
     node.type = "button";
     node.className = "mindmap-node mindmap-node--child";
-    node.textContent = child.text;
     node.style.width = `${nodeSize}px`;
     node.style.height = `${nodeSize}px`;
+    nodeContainer.append(node);
+    fitNodeText(node, child.text, 14.4);
     if (child.color) {
       node.style.backgroundColor = child.color;
       node.style.borderColor = child.color;
-      node.style.color = "#fff";
+      node.style.color =
+        nodeColors.find(({ value }) => value === child.color)?.textColor ?? "#fff";
     }
     node.setAttribute("aria-label", `${child.text} öffnen; lange drücken zum Bearbeiten`);
     addOrbitPointInteraction(node, () => {
       activePath.push(child);
-      closeAddForm();
       notice.textContent = "";
       updateNavigation();
       renderMindMap();
     });
-    nodeContainer.append(node);
     orbitLayout.points.push({ node, point: child });
   });
 
@@ -431,7 +566,7 @@ function renderMindMap() {
     button.type = "button";
     button.className = "mindmap-add-point";
     button.setAttribute("aria-label", label);
-    button.addEventListener("click", () => openAddFormAt(insertionIndex));
+    button.addEventListener("click", () => openNewNodeEditorAt(insertionIndex));
     nodeContainer.append(button);
     orbitLayout.addButtons.push({ button, angle });
   });
@@ -718,37 +853,6 @@ mindmapElement.addEventListener("contextmenu", (event) => {
   }
 });
 
-document.querySelector("#cancel-add").addEventListener("click", () => {
-  closeAddForm();
-  notice.textContent = "";
-});
-
-addForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const text = keywordInput.value.trim();
-  if (!text) {
-    keywordInput.focus();
-    return;
-  }
-  const activeCenter = getActiveCenter();
-  if (activeCenter.children.length >= 8) {
-    notice.textContent = "Maximal 8 Stichwörter pro Zentrum.";
-    closeAddForm();
-    return;
-  }
-
-  const insertionIndex = Math.min(
-    pendingInsertionIndex ?? activeCenter.children.length,
-    activeCenter.children.length,
-  );
-  activeCenter.children.splice(insertionIndex, 0, { text, children: [] });
-  pendingInsertionIndex = null;
-  addForm.reset();
-  addForm.hidden = true;
-  saveMindMap();
-  renderMindMap();
-});
-
 editTitleTrigger.addEventListener("click", () => {
   openNodeEditor(getActiveCenter());
 });
@@ -768,7 +872,21 @@ nodeColors.forEach(({ value, name }) => {
   colorOptionsContainer.append(choice);
 });
 
+nodeTextInput.addEventListener("keydown", (event) => {
+  if (
+    event.key === "Enter" &&
+    nodeTextInput.value.split(/\r?\n/).length >= 2 &&
+    nodeTextInput.selectionStart === nodeTextInput.selectionEnd
+  ) {
+    event.preventDefault();
+  }
+});
+
 nodeTextInput.addEventListener("input", () => {
+  const lines = nodeTextInput.value.split(/\r?\n/);
+  if (lines.length > 2) {
+    nodeTextInput.value = lines.slice(0, 2).join("\n");
+  }
   nodeTextInput.setCustomValidity("");
 });
 
@@ -789,6 +907,19 @@ nodeEditorForm.addEventListener("submit", (event) => {
   if (selectedNodeColor) {
     editingNode.color = selectedNodeColor;
   }
+  if (pendingNodeCreation) {
+    const { parent, insertionIndex } = pendingNodeCreation;
+    if (parent.children.length >= 8) {
+      notice.textContent = "Maximal 8 Stichwörter pro Zentrum.";
+      return;
+    }
+    parent.children.splice(
+      Math.min(insertionIndex, parent.children.length),
+      0,
+      editingNode,
+    );
+    pendingNodeCreation = null;
+  }
   nodeEditor.close();
   updateNavigation();
   saveMindMap();
@@ -801,7 +932,6 @@ document.querySelector("#cancel-node-edit").addEventListener("click", () => {
 
 document.querySelector("#go-back").addEventListener("click", () => {
   activePath.pop();
-  closeAddForm();
   notice.textContent = "";
   updateNavigation();
   renderMindMap();
@@ -810,6 +940,7 @@ document.querySelector("#go-back").addEventListener("click", () => {
 nodeEditor.addEventListener("close", () => {
   editingNode = null;
   selectedNodeColor = null;
+  pendingNodeCreation = null;
 });
 
 const resizeObserver = new ResizeObserver(renderMindMap);

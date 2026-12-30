@@ -13,7 +13,7 @@
       <header class="app-header">
         <p class="eyebrow" id="app-eyebrow">MEINE IDEEN</p>
         <h1 id="app-heading">
-          <span id="app-title-text">Mindmap</span>
+          <span id="app-title-text">mindmappy</span>
           <button class="title-edit-trigger" id="edit-title-trigger" type="button" aria-label="Punkt bearbeiten" hidden></button>
         </h1>
       </header>
@@ -38,21 +38,13 @@
 
       <div class="mindmap-actions">
         <p class="notice" id="notice" role="status" aria-live="polite"></p>
-        <form class="add-form" id="add-form" hidden>
-          <label for="keyword-input">Neues Stichwort</label>
-          <input id="keyword-input" name="keyword" type="text" autocomplete="off" />
-          <div class="form-actions">
-            <button class="form-button form-button--primary" type="submit">Hinzufügen</button>
-            <button class="form-button" id="cancel-add" type="button">Abbrechen</button>
-          </div>
-        </form>
       </div>
 
       <dialog class="node-editor" id="node-editor" aria-labelledby="editor-heading">
         <form id="node-editor-form">
           <h2 id="editor-heading">Punkt bearbeiten</h2>
           <label for="node-text-input">Text</label>
-          <input id="node-text-input" name="text" type="text" autocomplete="off" required />
+          <textarea id="node-text-input" name="text" rows="2" autocomplete="off" required></textarea>
           <fieldset class="color-picker">
             <legend>Farbe</legend>
             <div class="color-options" id="color-options"></div>
