@@ -11,10 +11,18 @@
   <body>
     <main class="app">
       <header class="app-header">
-        <p class="eyebrow" id="app-eyebrow">MEINE IDEEN</p>
         <h1 id="app-heading">
+          <button class="home-button" id="go-home" type="button" aria-label="Zur Startseite" hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z" />
+            </svg>
+          </button>
           <span id="app-title-text">mindmappy</span>
-          <button class="title-edit-trigger" id="edit-title-trigger" type="button" aria-label="Punkt bearbeiten" hidden></button>
+          <button class="title-edit-trigger" id="edit-title-trigger" type="button" aria-label="Punkt bearbeiten" hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="m4 16.5-.8 4.3 4.3-.8L20 7.5 16.5 4zM14.8 5.7l3.5 3.5" />
+            </svg>
+          </button>
         </h1>
       </header>
 
@@ -44,7 +52,15 @@
         <p class="breadcrumb" id="breadcrumb" aria-label="Aktueller Pfad"></p>
       </nav>
 
-      <div class="mindmap-stage">
+      <section class="map-home" id="map-home" aria-label="Meine Mindmaps">
+        <button class="map-list-add" id="add-map" type="button" aria-label="Neue Mindmap"></button>
+        <div class="map-list-viewport">
+          <ul class="map-list" id="map-list"></ul>
+          <p class="map-list-empty" id="map-list-empty" hidden>Noch keine Mindmaps.</p>
+        </div>
+      </section>
+
+      <div class="mindmap-stage" id="mindmap-stage" hidden>
         <section class="mindmap" aria-label="Mindmap mit dem Zentrum Start">
           <svg class="orbit" aria-hidden="true">
             <circle class="orbit-track"></circle>

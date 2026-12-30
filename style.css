@@ -91,19 +91,10 @@ body {
   overflow-wrap: anywhere;
 }
 
-.eyebrow {
-  margin: 0 0 5px;
-  color: #75819b;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-}
-
-.eyebrow[hidden] {
-  display: none;
-}
-
 h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
   font-size: 1.65rem;
   font-weight: 700;
@@ -111,18 +102,68 @@ h1 {
   overflow-wrap: anywhere;
 }
 
-.title-edit-trigger {
-  display: block;
-  width: 100%;
+.home-button {
+  appearance: none;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
   padding: 0;
   border: 0;
+  border-radius: 6px;
   background: transparent;
-  color: inherit;
+  color: #75819b;
   cursor: pointer;
-  font: inherit;
-  letter-spacing: inherit;
-  text-align: left;
-  overflow-wrap: anywhere;
+}
+
+.home-button[hidden] {
+  display: none;
+}
+
+.home-button svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.home-button:focus-visible {
+  outline: 2px solid #5574df;
+  outline-offset: 2px;
+}
+
+.title-edit-trigger {
+  appearance: none;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #75819b;
+  cursor: pointer;
+}
+
+.title-edit-trigger svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.title-edit-trigger:focus-visible {
+  outline: 2px solid #5574df;
+  outline-offset: 2px;
 }
 
 .title-edit-trigger[hidden] {
@@ -138,6 +179,10 @@ h1 {
   z-index: 12;
   top: calc(10px + env(safe-area-inset-top));
   right: calc(16px + env(safe-area-inset-right));
+}
+
+.backup-menu[hidden] {
+  display: none;
 }
 
 .backup-menu-trigger {
@@ -183,6 +228,149 @@ h1 {
 }
 
 .backup-menu-items[hidden] {
+  display: none;
+}
+
+.map-home {
+  display: grid;
+  width: min(100%, 360px);
+  min-height: 0;
+  align-self: stretch;
+  grid-row: 2 / 4;
+  grid-template-rows: auto minmax(0, 1fr);
+  justify-self: center;
+  gap: 12px;
+}
+
+.map-home[hidden],
+.mindmap-stage[hidden] {
+  display: none;
+}
+
+.map-list-add {
+  appearance: none;
+  display: grid;
+  position: relative;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  justify-self: center;
+  padding: 0;
+  border: 1px solid #c8d2e4;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 6px 18px rgb(42 61 98 / 8%);
+  color: #5574df;
+  cursor: pointer;
+}
+
+.map-list-add::before,
+.map-list-add::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 2px;
+  background: currentColor;
+  content: "";
+  transform: translate(-50%, -50%);
+}
+
+.map-list-add::before {
+  width: 20px;
+  height: 2px;
+}
+
+.map-list-add::after {
+  width: 2px;
+  height: 20px;
+}
+
+.map-list-add:focus-visible {
+  outline: 2px solid #5574df;
+  outline-offset: 3px;
+}
+
+.map-list-viewport {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.map-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 4px 4px 16px;
+  list-style: none;
+}
+
+.map-list-entry {
+  appearance: none;
+  display: grid;
+  width: 100%;
+  min-height: 84px;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid #e0e6f0;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgb(42 61 98 / 6%);
+  color: #394762;
+  cursor: pointer;
+  text-align: left;
+}
+
+.map-list-entry:hover {
+  border-color: #c8d2e4;
+  background: #fbfcfe;
+}
+
+.map-list-entry:focus-visible {
+  outline: 2px solid #5574df;
+  outline-offset: 2px;
+}
+
+.map-center-badge {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  padding: 7px;
+  border: 1px solid rgb(32 43 69 / 10%);
+  border-radius: 50%;
+}
+
+.map-list-details {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.map-list-name {
+  color: #394762;
+  font-size: 0.9rem;
+  font-weight: 600;
+  hyphens: none;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.map-list-date {
+  color: #75819b;
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+.map-list-empty {
+  margin: 20px 8px;
+  color: #75819b;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.map-list-empty[hidden] {
   display: none;
 }
 

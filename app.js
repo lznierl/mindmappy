@@ -10,9 +10,14 @@ const cancelPointRemoval = document.querySelector("#cancel-point-removal");
 const notice = document.querySelector("#notice");
 const navigation = document.querySelector("#map-navigation");
 const breadcrumb = document.querySelector("#breadcrumb");
-const appEyebrow = document.querySelector("#app-eyebrow");
 const appTitleText = document.querySelector("#app-title-text");
+const homeButton = document.querySelector("#go-home");
 const editTitleTrigger = document.querySelector("#edit-title-trigger");
+const mapHome = document.querySelector("#map-home");
+const addMapButton = document.querySelector("#add-map");
+const mapList = document.querySelector("#map-list");
+const mapListEmpty = document.querySelector("#map-list-empty");
+const mindmapStage = document.querySelector("#mindmap-stage");
 const backupMenu = document.querySelector("#backup-menu");
 const backupMenuTrigger = document.querySelector("#backup-menu-trigger");
 const backupMenuItems = document.querySelector("#backup-menu-items");
@@ -24,7 +29,12 @@ const nodeEditorForm = document.querySelector("#node-editor-form");
 const nodeTextInput = document.querySelector("#node-text-input");
 const colorOptionsContainer = document.querySelector("#color-options");
 const activePath = [];
-const storageKey = "mindmappy-map";
+const legacyStorageKey = "mindmappy-map";
+const mapsStorageKey = "mindmappy-maps";
+const mindMapDateFormatter = new Intl.DateTimeFormat("de-DE", {
+  dateStyle: "short",
+  timeStyle: "short",
+});
 const nodeColors = [
   { value: "#3155B7", name: "Blau" },
   { value: "#1F6B4F", name: "Grün" },
@@ -57,7 +67,9 @@ let orbitLayout = null;
 let orbitGesture = null;
 let pointReturnAnimation = 0;
 let pendingNodeCreation = null;
+let pendingMindMapCreation = false;
 let pendingPointRemoval = null;
+let currentMindMapId = null;
 const suppressedPointClicks = new WeakSet();
 
 function createExampleMindMap() {
@@ -95,9 +107,54 @@ function isValidNode(node) {
   return true;
 }
 
-function loadMindMap() {
+function isValidMindMapEntry(entry) {
+  return (
+    entry !== null &&
+    typeof entry === "object" &&
+    !Array.isArray(entry) &&
+    typeof entry.id === "string" &&
+    entry.id.trim().length > 0 &&
+    typeof entry.erstellt === "string" &&
+    Number.isFinite(Date.parse(entry.erstellt)) &&
+    typeof entry["geändert"] === "string" &&
+    Number.isFinite(Date.parse(entry["geändert"])) &&
+    isValidNode(entry.inhalt)
+  );
+}
+
+function isValidMindMaps(value) {
+  if (!Array.isArray(value)) {
+    return false;
+  }
+  const ids = new Set();
+  for (const entry of value) {
+    if (!isValidMindMapEntry(entry) || ids.has(entry.id)) {
+      return false;
+    }
+    ids.add(entry.id);
+  }
+  return true;
+}
+
+function createMindMapId() {
+  if (typeof window.crypto?.randomUUID === "function") {
+    return window.crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+function createMindMapEntry(content, timestamp = new Date().toISOString()) {
+  return {
+    id: createMindMapId(),
+    erstellt: timestamp,
+    "geändert": timestamp,
+    inhalt: content,
+  };
+}
+
+function loadLegacyMindMap() {
   try {
-    const savedMindMap = window.localStorage.getItem(storageKey);
+    const savedMindMap = window.localStorage.getItem(legacyStorageKey);
     if (savedMindMap === null) {
       return createExampleMindMap();
     }
@@ -117,16 +174,69 @@ function loadMindMap() {
   return createExampleMindMap();
 }
 
-let mindMap = loadMindMap();
-
-function saveMindMap() {
+function loadMindMaps() {
+  let savedMindMaps;
   try {
-    window.localStorage.setItem(storageKey, JSON.stringify(mindMap));
+    savedMindMaps = window.localStorage.getItem(mapsStorageKey);
+  } catch {
+    const fallback = [createMindMapEntry(loadLegacyMindMap())];
+    notice.textContent =
+      "Gespeicherte Mindmaps sind nicht verfügbar. Änderungen können möglicherweise nicht gespeichert werden.";
+    return fallback;
+  }
+
+  if (savedMindMaps !== null) {
+    let parsedMindMaps;
+    try {
+      parsedMindMaps = JSON.parse(savedMindMaps);
+    } catch {
+      parsedMindMaps = null;
+    }
+    if (isValidMindMaps(parsedMindMaps)) {
+      return parsedMindMaps;
+    }
+
+    const fallback = [createMindMapEntry(loadLegacyMindMap())];
+    notice.textContent =
+      "Gespeicherte Mindmaps sind fehlerhaft. Beispiel- oder Altdaten werden angezeigt; vorhandene Daten bleiben unverändert.";
+    return fallback;
+  }
+
+  const initialMindMaps = [createMindMapEntry(loadLegacyMindMap())];
+  try {
+    window.localStorage.setItem(mapsStorageKey, JSON.stringify(initialMindMaps));
+  } catch {
+    notice.textContent =
+      "Die Mindmaps wurden übernommen, konnten aber nicht im Browser gespeichert werden.";
+  }
+  return initialMindMaps;
+}
+
+let mindMaps = loadMindMaps();
+
+function getCurrentMindMapRecord() {
+  return mindMaps.find((entry) => entry.id === currentMindMapId) ?? null;
+}
+
+function saveMindMaps() {
+  try {
+    window.localStorage.setItem(mapsStorageKey, JSON.stringify(mindMaps));
     notice.textContent = "";
+    return true;
   } catch {
     notice.textContent =
       "Die Änderung ist vorhanden, konnte aber nicht im Browser gespeichert werden.";
+    return false;
   }
+}
+
+function saveMindMap() {
+  const currentRecord = getCurrentMindMapRecord();
+  if (currentRecord) {
+    currentRecord["geändert"] = new Date().toISOString();
+  }
+  saveMindMaps();
+  renderMindMapList();
 }
 
 function getBackupFilename() {
@@ -160,7 +270,7 @@ async function exportMindMapBackup() {
   const filename = getBackupFilename();
   let file;
   try {
-    file = new File([JSON.stringify(mindMap, null, 2)], filename, {
+    file = new File([JSON.stringify(mindMaps, null, 2)], filename, {
       type: "application/json",
     });
   } catch {
@@ -206,27 +316,37 @@ async function restoreMindMapFromFile(file) {
     return;
   }
 
-  let restoredMindMap;
+  let restoredData;
   try {
-    restoredMindMap = JSON.parse(fileContents);
+    restoredData = JSON.parse(fileContents);
   } catch {
     notice.textContent = "Die ausgewählte Datei ist keine gültige Mindmap-Sicherung.";
     return;
   }
 
-  if (!isValidNode(restoredMindMap)) {
+  let restoredMindMaps;
+  if (Array.isArray(restoredData)) {
+    if (!isValidMindMaps(restoredData)) {
+      notice.textContent = "Die ausgewählte Datei ist keine gültige Mindmap-Sicherung.";
+      return;
+    }
+    restoredMindMaps = restoredData;
+  } else if (isValidNode(restoredData)) {
+    restoredMindMaps = [createMindMapEntry(restoredData)];
+  } else {
     notice.textContent = "Die ausgewählte Datei ist keine gültige Mindmap-Sicherung.";
     return;
   }
-  if (!window.confirm("Aktuelle Mindmap ersetzen?")) {
+  if (!window.confirm("Aktuelle Mindmaps ersetzen?")) {
     return;
   }
 
-  mindMap = restoredMindMap;
+  mindMaps = restoredMindMaps;
+  currentMindMapId = null;
   activePath.length = 0;
   updateNavigation();
-  saveMindMap();
-  renderMindMap();
+  saveMindMaps();
+  renderMindMapList();
 }
 
 function setBackupMenuOpen(isOpen) {
@@ -235,7 +355,13 @@ function setBackupMenuOpen(isOpen) {
 }
 
 function getActiveCenter() {
-  return activePath.length ? activePath[activePath.length - 1] : mindMap;
+  const currentRecord = getCurrentMindMapRecord();
+  if (!currentRecord) {
+    return null;
+  }
+  return activePath.length
+    ? activePath[activePath.length - 1]
+    : currentRecord.inhalt;
 }
 
 function countDescendants(node) {
@@ -247,6 +373,83 @@ function countDescendants(node) {
     pendingNodes.push(...current.children);
   }
   return count;
+}
+
+function formatMindMapDate(value) {
+  return mindMapDateFormatter.format(new Date(value));
+}
+
+function renderMindMapList() {
+  const sortedMindMaps = [...mindMaps].sort(
+    (first, second) =>
+      Date.parse(second["geändert"]) - Date.parse(first["geändert"]),
+  );
+  const fragment = document.createDocumentFragment();
+  sortedMindMaps.forEach((entry) => {
+    const changedAt = formatMindMapDate(entry["geändert"]);
+    const createdAt = formatMindMapDate(entry.erstellt);
+    const listItem = document.createElement("li");
+    const button = document.createElement("button");
+    const centerBadge = document.createElement("span");
+    const details = document.createElement("span");
+    const name = document.createElement("span");
+    const changed = document.createElement("span");
+    const created = document.createElement("span");
+    const centerColor = entry.inhalt.color ?? "#5574df";
+
+    button.type = "button";
+    button.className = "map-list-entry";
+    button.dataset.mapId = entry.id;
+    button.setAttribute(
+      "aria-label",
+      `${entry.inhalt.text}, geändert ${changedAt}, erstellt ${createdAt}`,
+    );
+
+    centerBadge.className = "map-center-badge";
+    centerBadge.setAttribute("aria-hidden", "true");
+    centerBadge.style.backgroundColor = centerColor;
+
+    details.className = "map-list-details";
+    name.className = "map-list-name";
+    name.textContent = entry.inhalt.text;
+    changed.className = "map-list-date";
+    changed.textContent = `Geändert: ${changedAt}`;
+    created.className = "map-list-date";
+    created.textContent = `Erstellt: ${createdAt}`;
+    details.append(name, changed, created);
+    button.append(centerBadge, details);
+    listItem.append(button);
+    fragment.append(listItem);
+  });
+  mapList.replaceChildren(fragment);
+  mapListEmpty.hidden = mindMaps.length > 0;
+}
+
+function openMindMap(id) {
+  const entry = mindMaps.find((candidate) => candidate.id === id);
+  if (!entry) {
+    notice.textContent = "Diese Mindmap wurde nicht gefunden.";
+    return;
+  }
+  currentMindMapId = entry.id;
+  activePath.length = 0;
+  notice.textContent = "";
+  updateNavigation();
+  renderMindMap();
+}
+
+function showMindMapHome() {
+  currentMindMapId = null;
+  activePath.length = 0;
+  notice.textContent = "";
+  updateNavigation();
+  renderMindMapList();
+}
+
+function openNewMindMapEditor() {
+  pendingMindMapCreation = true;
+  pendingNodeCreation = null;
+  openNodeEditor({ text: "", children: [] }, true);
 }
 
 function isPointerOverDropTarget(clientX, clientY) {
@@ -288,16 +491,21 @@ function showPointRemovalConfirmation(gesture) {
 }
 
 function updateNavigation() {
-  navigation.hidden = activePath.length === 0;
-  appEyebrow.hidden = activePath.length > 0;
-  appTitleText.hidden = activePath.length > 0;
-  editTitleTrigger.hidden = activePath.length === 0;
-  if (activePath.length > 0) {
-    editTitleTrigger.textContent = getActiveCenter().text;
-  }
-  breadcrumb.textContent = [mindMap, ...activePath]
-    .map((node) => node.text)
-    .join(" \u203a ");
+  const isMapView = getCurrentMindMapRecord() !== null;
+  const isNested = activePath.length > 0;
+  mapHome.hidden = isMapView;
+  mindmapStage.hidden = !isMapView;
+  backupMenu.hidden = isMapView;
+  homeButton.hidden = !isMapView;
+  navigation.hidden = !isMapView || !isNested;
+  appTitleText.hidden = false;
+  editTitleTrigger.hidden = !isMapView || !isNested;
+  const currentRecord = getCurrentMindMapRecord();
+  breadcrumb.textContent = currentRecord
+    ? [currentRecord.inhalt, ...activePath]
+        .map((node) => node.text)
+        .join(" \u203a ")
+    : "";
 }
 
 function openNewNodeEditorAt(insertionIndex) {
@@ -582,6 +790,10 @@ function updateOrbitLayout(rotation, draggedPoint = null) {
 }
 
 function renderMindMap() {
+  const currentRecord = getCurrentMindMapRecord();
+  if (!currentRecord) {
+    return;
+  }
   const { width, height } = mindmapElement.getBoundingClientRect();
   const mapSize = Math.min(width, height);
   const baseNodeSize = Math.min(84, mapSize * 0.26);
@@ -970,7 +1182,7 @@ function cancelPendingPointRemoval() {
 }
 
 function deleteMindMapPoint(point, parent) {
-  if (!point || point === mindMap || !parent) {
+  if (!point || point === getCurrentMindMapRecord()?.inhalt || !parent) {
     notice.textContent = "Der Startpunkt kann nicht gelöscht werden.";
     return false;
   }
@@ -1021,6 +1233,20 @@ mindmapElement.addEventListener("contextmenu", (event) => {
 
 editTitleTrigger.addEventListener("click", () => {
   openNodeEditor(getActiveCenter());
+});
+
+homeButton.addEventListener("click", showMindMapHome);
+
+addMapButton.addEventListener("click", openNewMindMapEditor);
+
+mapList.addEventListener("click", (event) => {
+  const button =
+    event.target instanceof Element
+      ? event.target.closest(".map-list-entry")
+      : null;
+  if (button && mapList.contains(button)) {
+    openMindMap(button.dataset.mapId);
+  }
 });
 
 backupMenuTrigger.addEventListener("click", () => {
@@ -1117,7 +1343,12 @@ nodeEditorForm.addEventListener("submit", (event) => {
   if (selectedNodeColor) {
     editingNode.color = selectedNodeColor;
   }
-  if (pendingNodeCreation) {
+  if (pendingMindMapCreation) {
+    const newEntry = createMindMapEntry(editingNode);
+    mindMaps.push(newEntry);
+    currentMindMapId = newEntry.id;
+    pendingMindMapCreation = false;
+  } else if (pendingNodeCreation) {
     const { parent, insertionIndex } = pendingNodeCreation;
     if (parent.children.length >= 8) {
       notice.textContent = "Maximal 8 Stichwörter pro Zentrum.";
@@ -1151,9 +1382,10 @@ nodeEditor.addEventListener("close", () => {
   editingNode = null;
   selectedNodeColor = null;
   pendingNodeCreation = null;
+  pendingMindMapCreation = false;
 });
 
 const resizeObserver = new ResizeObserver(renderMindMap);
 resizeObserver.observe(mindmapElement);
 updateNavigation();
-renderMindMap();
+renderMindMapList();
