@@ -93,11 +93,16 @@ body:not(.is-home) {
   padding: 18px 0 10px;
 }
 
+body:not(.is-home) .app {
+  grid-template-rows: 60px auto minmax(0, 1fr) auto;
+}
+
 .app-header {
-  position: relative;
+  position: fixed;
   z-index: 2;
-  width: min(100%, 360px);
-  justify-self: center;
+  top: calc(40px + env(safe-area-inset-top));
+  left: calc(16px + env(safe-area-inset-left));
+  width: auto;
 }
 
 .map-navigation {
@@ -167,7 +172,7 @@ h1 {
 }
 
 .app-logo {
-  display: none;
+  display: block;
   width: 0.8em;
   height: 0.8em;
   flex: none;
@@ -175,19 +180,8 @@ h1 {
   object-fit: cover;
 }
 
-body.is-home #app-heading {
+#app-heading {
   gap: 0.25em;
-}
-
-body.is-home .app-header {
-  position: fixed;
-  top: calc(40px + env(safe-area-inset-top));
-  left: calc(16px + env(safe-area-inset-left));
-  width: auto;
-}
-
-body.is-home .app-logo {
-  display: block;
 }
 
 .home-button {
