@@ -937,7 +937,7 @@ function openNodeEditor(node, focusText = false) {
   }
 }
 
-function addLongPressEditor(element, point, onTap) {
+function addLongPressEditor(element, point, onTap, focusTextOnLongPress = false) {
   let gesture = null;
   let suppressClick = false;
 
@@ -965,7 +965,7 @@ function addLongPressEditor(element, point, onTap) {
       currentGesture.timer = null;
       currentGesture.longPressed = true;
       suppressClick = true;
-      openNodeEditor(point);
+      openNodeEditor(point, focusTextOnLongPress);
     }, 500);
     element.setPointerCapture(event.pointerId);
   });
@@ -993,7 +993,7 @@ function addLongPressEditor(element, point, onTap) {
       Date.now() - gesture.startedAt >= 500
     ) {
       gesture.longPressed = true;
-      openNodeEditor(point);
+      openNodeEditor(point, focusTextOnLongPress);
     }
     if (gesture.timer) {
       window.clearTimeout(gesture.timer);
@@ -1129,7 +1129,7 @@ function renderMindMap() {
   centerNode.className = "mindmap-node mindmap-node--center";
   centerNode.setAttribute(
     "aria-label",
-    `${activeCenter.text}, lange drücken zum Bearbeiten`,
+    `${activeCenter.text}, antippen oder lange drücken zum Bearbeiten`,
   );
   centerNode.style.width = `${centerSize}px`;
   centerNode.style.height = `${centerSize}px`;
@@ -1141,11 +1141,12 @@ function renderMindMap() {
       nodeColors.find(({ value }) => value === activeCenter.color)?.textColor ??
       "#222222";
   }
-  addLongPressEditor(centerNode, activeCenter, (event) => {
-    if (event.detail === 0) {
-      openNodeEditor(activeCenter);
-    }
-  });
+  addLongPressEditor(
+    centerNode,
+    activeCenter,
+    () => openNodeEditor(activeCenter, true),
+    true,
+  );
 
   activeCenter.children.forEach((child) => {
     const node = document.createElement("button");
