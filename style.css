@@ -141,6 +141,19 @@ h1 {
   overflow-wrap: anywhere;
 }
 
+.app-logo {
+  display: none;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 22%;
+  object-fit: cover;
+}
+
+body.is-home .app-logo {
+  display: block;
+}
+
 .home-button {
   appearance: none;
   display: grid;
